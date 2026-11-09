@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.linearDisplacement
+package frc.tecdroid3354.subsystems.templates.linearDisplacement
 
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs
 import com.ctre.phoenix6.configs.MotionMagicConfigs
@@ -10,25 +10,18 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration
 import com.ctre.phoenix6.signals.InvertedValue
 import com.ctre.phoenix6.signals.MotorAlignmentValue
 import com.ctre.phoenix6.signals.NeutralModeValue
-import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.Current
-import edu.wpi.first.units.measure.Distance
 import edu.wpi.first.units.measure.Mass
-import edu.wpi.first.wpilibj.util.Color
-import edu.wpi.first.wpilibj.util.Color8Bit
 import frc.tecdroid3354.constants.CanBuses
 import frc.tecdroid3354.constants.RobotTelemetry
 import frc.tecdroid3354.constants.SubsystemsControlGains
 import frc.tecdroid3354.constants.SubsystemsMotionTargets
-import frc.tecdroid3354.subsystems.angularPosition.JointConstants
 import frc.tecdroid3354.utils.mechanical.Reduction
 import frc.tecdroid3354.utils.Sprocket
 import frc.tecdroid3354.utils.amps
-import frc.tecdroid3354.utils.degrees
 import frc.tecdroid3354.utils.devices.KrakenMotors
 import frc.tecdroid3354.utils.inches
 import frc.tecdroid3354.utils.kilograms
-import frc.tecdroid3354.utils.meters
 import java.util.Optional
 
 /**

@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.angularPosition
+package frc.tecdroid3354.subsystems.templates.angularPosition
 
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs
 import com.ctre.phoenix6.configs.MotionMagicConfigs

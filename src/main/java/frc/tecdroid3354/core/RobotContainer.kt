@@ -7,7 +7,6 @@ import edu.wpi.first.wpilibj.DriverStation
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.Commands
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController
 import edu.wpi.first.wpilibj2.command.button.Trigger
 import frc.tecdroid3354.RobotVisualizer
 import frc.tecdroid3354.commands.DriveCommands
@@ -17,19 +16,19 @@ import frc.tecdroid3354.constants.RobotConstants
 import frc.tecdroid3354.constants.RobotConstants.IS_RED_ALLIANCE
 import frc.tecdroid3354.constants.RobotMode
 import frc.tecdroid3354.generated.SwerveTunerConstants
-import frc.tecdroid3354.subsystems.angularPosition.JointIO
-import frc.tecdroid3354.subsystems.angularPosition.JointIOSim
-import frc.tecdroid3354.subsystems.angularPosition.JointIOTalonFX
-import frc.tecdroid3354.subsystems.angularPosition.JointSubsystem
-import frc.tecdroid3354.subsystems.angularVelocity.FlywheelIO
-import frc.tecdroid3354.subsystems.angularVelocity.FlywheelIOSim
-import frc.tecdroid3354.subsystems.angularVelocity.FlywheelIOTalonFX
-import frc.tecdroid3354.subsystems.angularVelocity.FlywheelSubsystem
+import frc.tecdroid3354.subsystems.templates.angularPosition.JointIO
+import frc.tecdroid3354.subsystems.templates.angularPosition.JointIOSim
+import frc.tecdroid3354.subsystems.templates.angularPosition.JointIOTalonFX
+import frc.tecdroid3354.subsystems.templates.angularPosition.JointSubsystem
+import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelIO
+import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelIOSim
+import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelIOTalonFX
+import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelSubsystem
 import frc.tecdroid3354.subsystems.drive.*
-import frc.tecdroid3354.subsystems.linearDisplacement.ElevatorIO
-import frc.tecdroid3354.subsystems.linearDisplacement.ElevatorIOSim
-import frc.tecdroid3354.subsystems.linearDisplacement.ElevatorIOTalonFX
-import frc.tecdroid3354.subsystems.linearDisplacement.ElevatorSubsystem
+import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorIO
+import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorIOSim
+import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorIOTalonFX
+import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorSubsystem
 import frc.tecdroid3354.subsystems.vision.*
 import frc.tecdroid3354.systems.Superstructure
 import frc.tecdroid3354.utils.meters
@@ -271,9 +270,9 @@ object RobotContainer
                 // One dummy IO for each camera on the robot
                 vision = Vision(drive, object : VisionIO {}, object : VisionIO {}, object : VisionIO {})
 
-                jointSubsystem = JointSubsystem(JointIO.DummyJointIO())
-                elevatorSubsystem = ElevatorSubsystem(ElevatorIO.DummyElevatorIO())
-                flywheelSubsystem = FlywheelSubsystem(FlywheelIO.DummyFlywheelIO())
+                jointSubsystem = JointSubsystem(object : JointIO {})
+                elevatorSubsystem = ElevatorSubsystem(object : ElevatorIO {})
+                flywheelSubsystem = FlywheelSubsystem(object : FlywheelIO {})
             }
         }
 

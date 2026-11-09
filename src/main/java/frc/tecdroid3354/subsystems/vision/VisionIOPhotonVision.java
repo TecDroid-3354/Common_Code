@@ -33,7 +33,7 @@ public class VisionIOPhotonVision implements VisionIO {
      * Creates a new VisionIOPhotonVision.
      *
      * @param name The configured name of the camera.
-     * @param rotationSupplier The 3D position of the camera relative to the robot.
+     * @param robotToCamera The 3D position of the camera relative to the robot.
      */
     public VisionIOPhotonVision(String name, Transform3d robotToCamera) {
         camera = new PhotonCamera(name);
@@ -50,11 +50,22 @@ public class VisionIOPhotonVision implements VisionIO {
         for (var result : camera.getAllUnreadResults()) {
             // Update latest target observation
             if (result.hasTargets()) {
+                var bestTarget = result.getBestTarget();
+                double distance = 0.0;
+                int targetId = bestTarget.fiducialId;
+
+                // If it's an AprilTag pipeline, calculate Euclidean distance
+                if (targetId != -1) {
+                    distance = bestTarget.getBestCameraToTarget().getTranslation().getNorm();
+                }
+
                 inputs.latestTargetObservation = new TargetObservation(
                         Rotation2d.fromDegrees(result.getBestTarget().getYaw()),
-                        Rotation2d.fromDegrees(result.getBestTarget().getPitch()));
+                        Rotation2d.fromDegrees(result.getBestTarget().getPitch()),
+                        distance,
+                        targetId);
             } else {
-                inputs.latestTargetObservation = new TargetObservation(new Rotation2d(), new Rotation2d());
+                inputs.latestTargetObservation = new TargetObservation(new Rotation2d(), new Rotation2d(), 0.0, -1);
             }
 
             // Add pose observation

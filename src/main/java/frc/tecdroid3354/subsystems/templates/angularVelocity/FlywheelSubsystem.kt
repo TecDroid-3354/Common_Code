@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.angularVelocity
+package frc.tecdroid3354.subsystems.templates.angularVelocity
 
 import edu.wpi.first.units.measure.AngularVelocity
 import edu.wpi.first.units.measure.Distance
@@ -7,6 +7,7 @@ import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
 import frc.tecdroid3354.constants.SubsystemsControlGains
 import frc.tecdroid3354.constants.SubsystemsTunableTargets
+import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelIOInputsAutoLogged
 import frc.tecdroid3354.utils.InstantCommandIgnoreDisabled
 import frc.tecdroid3354.utils.interfaces.MotorIOInputsAutoLogged
 import frc.tecdroid3354.utils.meters

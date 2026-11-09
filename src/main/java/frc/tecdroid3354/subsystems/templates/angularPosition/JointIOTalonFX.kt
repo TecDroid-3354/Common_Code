@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.angularPosition
+package frc.tecdroid3354.subsystems.templates.angularPosition
 
 import edu.wpi.first.math.MathUtil
 import edu.wpi.first.units.Units.Degrees

@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.angularVelocity
+package frc.tecdroid3354.subsystems.templates.angularVelocity
 
 import com.ctre.phoenix6.signals.MotorAlignmentValue
 import com.ctre.phoenix6.sim.TalonFXSimState

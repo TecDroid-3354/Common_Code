@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.angularPosition;
+package frc.tecdroid3354.subsystems.templates.angularPosition;
 
 import edu.wpi.first.units.measure.*;
 import frc.tecdroid3354.utils.interfaces.MotorIO;
@@ -8,7 +8,7 @@ import static edu.wpi.first.units.Units.*;
 
 /**
  * I/O (Input/Output) interface intended for any {@link Angle} driven subsystem, i.e. a Joint.
- * Duplicate the motor-related fields inside {@link frc.tecdroid3354.subsystems.angularPosition.JointIO.JointIOInputs} for the number of motors in your subsystem,
+ * Duplicate the motor-related fields inside {@link JointIO.JointIOInputs} for the number of motors in your subsystem,
  * or delete the follower motor fields if your subsystem is single-motor.
  * <p>
  * Any changes to this or any template present in the repository must be discussed with the area Lead(s) and Captain.
@@ -22,7 +22,7 @@ import static edu.wpi.first.units.Units.*;
  *      generated files in kotlin classes, not to create them.
  *  </p>
  *  <p>
- *  - When using kapt to generate classes, we have to mark every field of the {@link frc.tecdroid3354.subsystems.angularPosition.JointIO.JointIOInputs}
+ *  - When using kapt to generate classes, we have to mark every field of the {@link JointIO.JointIOInputs}
  *      as @JvmField, which is just annoying and impacts readability.
  *  </p>
  * </p>
@@ -56,15 +56,15 @@ public interface JointIO {
      * Might change depending on the implementation (i.e. simulation does not need to check motors' connectivity).
      * @param inputs The generated {@link JointIOInputs} object keeping track of everything.
      */
-    void updateJointInputs(JointIOInputs inputs,
-                           MotorIO.MotorIOInputs leadMotorInputs, MotorIO.MotorIOInputs followerMotorInputs);
+    default void updateJointInputs(JointIOInputs inputs,
+                           MotorIO.MotorIOInputs leadMotorInputs, MotorIO.MotorIOInputs followerMotorInputs) {};
 
     /**
      * Used to update the in-file variable containing the manual target position. This resets with every code reload.
      * Testing / Showcase purposes.
      * @param newJointPosition Obtained live through Elastic.
      */
-    void updateJointManualPosition(Angle newJointPosition);
+    default void updateJointManualPosition(Angle newJointPosition) {};
 
     /**
      * Used to re-configure the motors with the new PID, SVAG gains. These gains reset with every code reload.
@@ -73,7 +73,7 @@ public interface JointIO {
      * inside {@link frc.tecdroid3354.constants.SubsystemsControlGains}, based on the desired slot.
      * @param slot Which control gains slot to update [0, 1, 2]
      */
-    void updateJointMotorsControlGains(int slot);
+    default void updateJointMotorsControlGains(int slot) {};
 
     /**
      * Sets the subsystem to the manually set position through Elastic. This resets with every code reload.
@@ -81,7 +81,7 @@ public interface JointIO {
      * @see #updateJointManualPosition(Angle)
      * @return A {@link Runnable} setting the subsystem manual target position
      */
-    Runnable setJointManualPosition();
+    default Runnable setJointManualPosition() { return null; };
 
     /**
      * Sets the subsystem to the given position.
@@ -89,87 +89,29 @@ public interface JointIO {
      * @param jointPosition The desired position in subsystem units
      * @return A {@link Runnable} setting the subsystem to the target position
      */
-    Runnable setJointPosition(Angle jointPosition);
+    default Runnable setJointPosition(Angle jointPosition) { return null; };
 
     /**
      * Disables the subsystem motors.
      * @return A {@link Runnable} stopping the subsystem
      */
-    Runnable stopJoint();
+    default Runnable stopJoint() { return null; };
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to coast for easier manipulation.
      * @return A {@link Runnable} coasting all subsystem motors
      */
-    Runnable coastJointMotors();
+    default Runnable coastJointMotors() { return null; };
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to brake to avoid unintended movement during match.
      * @return A {@link Runnable} braking all subsystem motors
      */
-    Runnable brakeJointMotors();
+    default Runnable brakeJointMotors() { return null; };
 
     /**
-     * Applies the configuration inside {@link frc.tecdroid3354.subsystems.angularPosition.JointConstants.PhoenixMotorConfiguration}. Follower commands are included.
+     * Applies the configuration inside {@link JointConstants.PhoenixMotorConfiguration}. Follower commands are included.
      */
-    void initialMotorConfiguration();
-
-    /**
-     * **IMPORTANT:** This class is meant to use in REPLAY mode only. It leaves every method empty,
-     * since REPLAY mode only recreates what happened and does not need to process anything through those methods.
-     *
-     * <p>It is created to avoid doing this inside {@link frc.tecdroid3354.core.RobotContainer} and to avoid
-     * having to give every method a default, empty implementation since it would prevent notifications to override
-     * them in other layers.
-     * </p>
-     */
-    class DummyJointIO implements JointIO {
-
-        @Override
-        public void updateJointInputs(JointIOInputs inputs,
-                                      MotorIO.MotorIOInputs leadMotorInputs, MotorIO.MotorIOInputs followerMotorInputs) {
-
-        }
-
-        @Override
-        public void updateJointManualPosition(Angle newJointPosition) {
-
-        }
-
-        @Override
-        public void updateJointMotorsControlGains(int slot) {
-
-        }
-
-        @Override
-        public Runnable setJointManualPosition() {
-            return null;
-        }
-
-        @Override
-        public Runnable setJointPosition(Angle jointPosition) {
-            return null;
-        }
-
-        @Override
-        public Runnable stopJoint() {
-            return null;
-        }
-
-        @Override
-        public Runnable coastJointMotors() {
-            return null;
-        }
-
-        @Override
-        public Runnable brakeJointMotors() {
-            return null;
-        }
-
-        @Override
-        public void initialMotorConfiguration() {
-
-        }
-    }
+    default void initialMotorConfiguration() {};
 }
 

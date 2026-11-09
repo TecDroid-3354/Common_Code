@@ -19,6 +19,12 @@ import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
 
 public class VisionConstants {
+
+    public enum CameraRole {
+        APRILTAGS,
+        OBJECT_DETECTION
+    }
+
     // AprilTag layout
     public static AprilTagFieldLayout aprilTagLayout = AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltWelded);
 
@@ -26,6 +32,13 @@ public class VisionConstants {
     public static String leftCameraName = "limelight-left";
     public static String rightCameraName = "limelight-right";
     public static String backCameraName = "limelight-back";
+
+    // Declaration follows the same order as other arrays: Camera 0, Camera 1, Camera 2 ...
+    public static CameraRole[] cameraRoles = new CameraRole[] {
+        CameraRole.APRILTAGS,
+        CameraRole.APRILTAGS,
+        CameraRole.APRILTAGS
+    };
 
     // Robot to camera transforms
     // For limelight, you need to configure this in the Web UI (used in real robot) and here (used in simulation)

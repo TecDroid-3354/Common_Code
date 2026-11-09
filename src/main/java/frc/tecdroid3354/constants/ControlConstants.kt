@@ -10,9 +10,9 @@ import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.AngularVelocity
 import edu.wpi.first.units.measure.Distance
 import frc.tecdroid3354.generated.SwerveTunerConstants
-import frc.tecdroid3354.subsystems.angularPosition.JointConstants
-import frc.tecdroid3354.subsystems.angularVelocity.FlywheelConstants
-import frc.tecdroid3354.subsystems.linearDisplacement.ElevatorConstants
+import frc.tecdroid3354.subsystems.templates.angularPosition.JointConstants
+import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelConstants
+import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorConstants
 import frc.tecdroid3354.utils.controlProfiles.AngularMotionTargets
 import frc.tecdroid3354.utils.controlProfiles.LinearMotionTargets
 import frc.tecdroid3354.utils.controlProfiles.LoggedTunableNumber

@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.linearDisplacement;
+package frc.tecdroid3354.subsystems.templates.linearDisplacement;
 
 import edu.wpi.first.units.measure.*;
 import frc.tecdroid3354.utils.interfaces.MotorIO;
@@ -56,15 +56,15 @@ public interface ElevatorIO {
      * Might change depending on the implementation (i.e. simulation does not need to check motors' connectivity).
      * @param inputs The generated {@link ElevatorIOInputsAutoLogged} object keeping track of everything.
      */
-    void updateElevatorInputs(ElevatorIOInputs inputs,
-                              MotorIO.MotorIOInputs leadMotorInputs, MotorIO.MotorIOInputs followerMotorInputs);
+    default void updateElevatorInputs(ElevatorIOInputs inputs,
+                              MotorIO.MotorIOInputs leadMotorInputs, MotorIO.MotorIOInputs followerMotorInputs) {};
 
     /**
      * Used to update the in-file variable containing the manual target displacement. This resets with every code reload.
      * Testing / Showcase purposes.
      * @param newElevatorManualDisplacement Obtained live through Elastic.
      */
-    void updateElevatorManualDisplacement(Distance  newElevatorManualDisplacement);
+    default void updateElevatorManualDisplacement(Distance  newElevatorManualDisplacement) {};
 
     /**
      * Used to re-configure the motors with the new PID, SVAG gains. These gains reset with every code reload.
@@ -73,95 +73,37 @@ public interface ElevatorIO {
      * inside {@link frc.tecdroid3354.constants.SubsystemsControlGains}, based on the desired slot.
      * @param slot Which control gains slot to update [0, 1, 2]
      */
-    void updateElevatorMotorsControlGains(int slot);
+    default void updateElevatorMotorsControlGains(int slot) {};
 
     /**
      * Changes the target displacement of the subsystem to the one set
      * in {@link #updateElevatorManualDisplacement(Distance)}
      */
-    Runnable setElevatorManualTargetDisplacement();
+    default Runnable setElevatorManualTargetDisplacement() { return null; };
 
     /**
      * Changes the target displacement of the subsystem.
      * @param elevatorTargetDisplacement The desired displacement for the subsystem.
      */
-    Runnable setElevatorTargetDisplacement(Distance elevatorTargetDisplacement);
+    default Runnable setElevatorTargetDisplacement(Distance elevatorTargetDisplacement) { return null; };
 
     /**
      * Stops the Elevator motors. Intended for SysId, or an abrupt manual stop.
      */
-    Runnable stopElevator();
+    default Runnable stopElevator() { return null; };
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to coast for easier manipulation.
      */
-    Runnable coastElevatorMotors();
+    default Runnable coastElevatorMotors() { return null; };
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to brake to avoid unintended movement during match.
      */
-    Runnable brakeElevatorMotors();
+    default Runnable brakeElevatorMotors() { return null; };
 
     /**
      * Applies the configuration inside {@link ElevatorConstants.PhoenixMotorConfiguration}. Follower commands are included.
      */
-    void initialMotorConfiguration();
-
-    /**
-     * **IMPORTANT:** This class is meant to use in REPLAY mode only. It leaves every method empty,
-     * since REPLAY mode only recreates what happened and does not need to process anything through those methods.
-     *
-     * <p>It is created to avoid doing this inside {@link frc.tecdroid3354.core.RobotContainer} and to avoid
-     * having to give every method a default, empty implementation since it would prevent notifications to override
-     * them in other layers.
-     * </p>
-     */
-    class DummyElevatorIO implements ElevatorIO {
-
-        @Override
-        public void updateElevatorInputs(ElevatorIOInputs inputs,
-                                         MotorIO.MotorIOInputs leadMotorInputs, MotorIO.MotorIOInputs followerMotorInputs) {
-
-        }
-
-        @Override
-        public void updateElevatorManualDisplacement(Distance newElevatorManualDisplacement) {
-
-        }
-
-        @Override
-        public void updateElevatorMotorsControlGains(int slot) {
-
-        }
-
-        @Override
-        public Runnable setElevatorManualTargetDisplacement() {
-            return null;
-        }
-
-        @Override
-        public Runnable setElevatorTargetDisplacement(Distance elevatorTargetDisplacement) {
-            return null;
-        }
-
-        @Override
-        public Runnable stopElevator() {
-            return null;
-        }
-
-        @Override
-        public Runnable coastElevatorMotors() {
-            return null;
-        }
-
-        @Override
-        public Runnable brakeElevatorMotors() {
-            return null;
-        }
-
-        @Override
-        public void initialMotorConfiguration() {
-
-        }
-    }
+    default void initialMotorConfiguration() {};
 }

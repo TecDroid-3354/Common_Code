@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.angularVelocity;
+package frc.tecdroid3354.subsystems.templates.angularVelocity;
 
 import edu.wpi.first.units.measure.*;
 import frc.tecdroid3354.utils.interfaces.MotorIO;
@@ -57,15 +57,15 @@ public interface FlywheelIO {
      * Might change depending on the implementation (i.e. simulation does not need to check motors' connectivity).
      * @param inputs The generated {@link FlywheelIOInputs} object keeping track of everything.
      */
-    void updateFlywheelInputs(FlywheelIOInputs inputs,
-                              MotorIO.MotorIOInputs leadMotorInputs, MotorIO.MotorIOInputs followerMotorInputs);
+    default void updateFlywheelInputs(FlywheelIOInputs inputs,
+                              MotorIO.MotorIOInputs leadMotorInputs, MotorIO.MotorIOInputs followerMotorInputs) {};
 
     /**
      * Used to update the in-file variable containing the manual target velocity. This resets with every code reload.
      * Testing / Showcase purposes.
      * @param newFlywheelManualVelocity Obtained live through Elastic.
      */
-    void updateFlywheelManualVelocity(AngularVelocity newFlywheelManualVelocity);
+    default void updateFlywheelManualVelocity(AngularVelocity newFlywheelManualVelocity) {};
 
     /**
      * Used to re-configure the motors with the new PID, SVAG gains. These gains reset with every code reload.
@@ -74,7 +74,7 @@ public interface FlywheelIO {
      * inside {@link frc.tecdroid3354.constants.SubsystemsControlGains}, based on the desired slot.
      * @param slot Which control gains slot to update [0, 1, 2]
      */
-    void updateFlywheelMotorsControlGains(int slot);
+    default void updateFlywheelMotorsControlGains(int slot) {};
 
     /**
      * Sets the subsystem to the manually set velocity through Elastic. This resets with every code reload.
@@ -82,7 +82,7 @@ public interface FlywheelIO {
      * @see #updateFlywheelManualVelocity(AngularVelocity)
      * @return A {@link Runnable} setting the subsystem manual target velocity
      */
-    Runnable enableFlywheelManualVelocity();
+    default Runnable enableFlywheelManualVelocity() { return null; };
 
     /**
      * Only if applicable.
@@ -91,7 +91,7 @@ public interface FlywheelIO {
      * <p>Make sure to update your subsystem target velocity variable for telemetry</p>
      * @return A {@link Runnable} setting the subsystem preset target velocity
      */
-    Runnable enableFlywheelPresetVelocity();
+    default Runnable enableFlywheelPresetVelocity() { return null; };
 
     /**
      * Only if applicable. For distance based / state based subsystems specifically.
@@ -101,91 +101,28 @@ public interface FlywheelIO {
      * @param flywheelCalculatedVelocity Flywheel velocity; must be calculated beforehand.
      * @return A {@link Runnable} setting the subsystem calculated target velocity
      */
-    Runnable enableFlywheelCalculatedVelocity(AngularVelocity flywheelCalculatedVelocity);
+    default Runnable enableFlywheelCalculatedVelocity(AngularVelocity flywheelCalculatedVelocity) { return null; };
 
     /**
      * Disables the subsystem motors.
      * @return A {@link Runnable} stopping the subsystem
      */
-    Runnable stopFlywheel();
+    default Runnable stopFlywheel() { return null; };
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to coast for easier manipulation.
      * @return A {@link Runnable} coasting all subsystem motors
      */
-    Runnable coastFlywheelMotors();
+    default Runnable coastFlywheelMotors() { return null; };
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to brake to avoid unintended movement during match.
      * @return A {@link Runnable} braking all subsystem motors
      */
-    Runnable brakeFlywheelMotors();
+    default Runnable brakeFlywheelMotors() { return null; };
 
     /**
      * Applies the configuration inside {@link FlywheelConstants.PhoenixMotorConfiguration}. Follower commands are included.
      */
-    void initialMotorConfiguration();
-
-    /**
-     * **IMPORTANT:** This class is meant to use in REPLAY mode only. It leaves every method empty,
-     * since REPLAY mode only recreates what happened and does not need to process anything through those methods.
-     *
-     * <p>It is created to avoid doing this inside {@link frc.tecdroid3354.core.RobotContainer} and to avoid
-     * having to give every method a default, empty implementation since it would prevent notifications to override
-     * them in other layers.
-     * </p>
-     */
-    class DummyFlywheelIO implements FlywheelIO {
-
-        @Override
-        public void updateFlywheelInputs(FlywheelIOInputs inputs,
-                                         MotorIO.MotorIOInputs leadMotorInputs, MotorIO.MotorIOInputs followerMotorInputs) {
-
-        }
-
-        @Override
-        public void updateFlywheelManualVelocity(AngularVelocity newFlywheelManualVelocity) {
-
-        }
-
-        @Override
-        public void updateFlywheelMotorsControlGains(int slot) {
-
-        }
-
-        @Override
-        public Runnable enableFlywheelManualVelocity() {
-            return null;
-        }
-
-        @Override
-        public Runnable enableFlywheelPresetVelocity() {
-            return null;
-        }
-
-        @Override
-        public Runnable enableFlywheelCalculatedVelocity(AngularVelocity flywheelCalculatedVelocity) {
-            return null;
-        }
-
-        @Override
-        public Runnable stopFlywheel() {
-            return null;
-        }
-
-        @Override
-        public Runnable coastFlywheelMotors() {
-            return null;
-        }
-
-        @Override
-        public Runnable brakeFlywheelMotors() {
-            return null;
-        }
-
-        @Override
-        public void initialMotorConfiguration() {
-
-        }
-    }
+    default void initialMotorConfiguration() {};
 }

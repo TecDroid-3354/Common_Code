@@ -26,8 +26,11 @@ import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.tecdroid3354.subsystems.vision.VisionIO.PoseObservationType;
+import frc.tecdroid3354.subsystems.vision.VisionIO.TargetObservation;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Optional;
+
 import org.littletonrobotics.junction.Logger;
 
 public class Vision extends SubsystemBase {
@@ -63,6 +66,44 @@ public class Vision extends SubsystemBase {
         return inputs[cameraIndex].latestTargetObservation.tx();
     }
 
+    /**
+     * Returns the raw observation of the closest matching tag for local alignment.
+     * Pass multiple IDs (e.g., getLocalTagObservation(1, 2, 3, 4)) for structures like the HUB.
+     */
+    public Optional<TargetObservation> getLocalTagObservation(int... expectedTagIds) {
+        TargetObservation bestObservation = null;
+
+        for (int i = 0; i < io.length; i++) {
+            if (cameraRoles[i] == CameraRole.APRILTAGS && inputs[i].connected) {
+                var target = inputs[i].latestTargetObservation;
+
+                for (int expectedId : expectedTagIds) {
+                    if (target.targetId() == expectedId) {
+                        // If multiple cameras see valid tags, prefer the one with the shortest distance
+                        if (bestObservation == null || target.distanceMeters() < bestObservation.distanceMeters()) {
+                            bestObservation = target;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        return Optional.ofNullable(bestObservation);
+    }
+
+    /** Returns the observation of a game piece for auto-intaking. */
+    public Optional<TargetObservation> getObjectObservation() {
+        for (int i = 0; i < io.length; i++) {
+            if (cameraRoles[i] == CameraRole.OBJECT_DETECTION && inputs[i].connected) {
+                var target = inputs[i].latestTargetObservation;
+                if (target.distanceMeters() > 0 || Math.abs(target.tx().getDegrees()) > 0.1) {
+                    return Optional.of(target);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
     @Override
     public void periodic() {
         for (int i = 0; i < io.length; i++) {
@@ -80,6 +121,16 @@ public class Vision extends SubsystemBase {
         for (int cameraIndex = 0; cameraIndex < io.length; cameraIndex++) {
             // Update disconnected alert
             disconnectedAlerts[cameraIndex].set(!inputs[cameraIndex].connected);
+
+            var target = inputs[cameraIndex].latestTargetObservation;
+            Logger.recordOutput("Vision/Camera" + cameraIndex + "/TargetX", target.tx().getDegrees());
+            Logger.recordOutput("Vision/Camera" + cameraIndex + "/TargetDistance", target.distanceMeters());
+            Logger.recordOutput("Vision/Camera" + cameraIndex + "/TargetId", target.targetId());
+
+            // Skip global pose processing if this camera is strictly for object detection
+            if (cameraIndex < cameraRoles.length && cameraRoles[cameraIndex] == CameraRole.OBJECT_DETECTION) {
+                continue;
+            }
 
             // Initialize logging values
             List<Pose3d> tagPoses = new LinkedList<>();

@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.linearDisplacement
+package frc.tecdroid3354.subsystems.templates.linearDisplacement
 
 import edu.wpi.first.math.MathUtil
 import edu.wpi.first.units.Units.Meters
@@ -9,8 +9,8 @@ import frc.tecdroid3354.constants.SubsystemsControlRequests
 import frc.tecdroid3354.constants.SubsystemsMotionTargets
 import frc.tecdroid3354.constants.SubsystemsMovementLimits
 import frc.tecdroid3354.utils.devices.OpTalonFX
-import frc.tecdroid3354.subsystems.linearDisplacement.ElevatorConstants.Identification
-import frc.tecdroid3354.subsystems.linearDisplacement.ElevatorConstants.Mechanical
+import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorConstants.Identification
+import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorConstants.Mechanical
 import frc.tecdroid3354.utils.interfaces.MotorIO
 import java.util.Optional
 

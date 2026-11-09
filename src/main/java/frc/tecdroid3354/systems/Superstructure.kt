@@ -11,7 +11,6 @@ import edu.wpi.first.wpilibj2.command.InstantCommand
 import edu.wpi.first.wpilibj2.command.SequentialCommandGroup
 import edu.wpi.first.wpilibj2.command.SubsystemBase
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController
 import frc.tecdroid3354.commands.DriveCommands
 import frc.tecdroid3354.constants.DriveMultipliers
 import frc.tecdroid3354.constants.FieldConstants.TargetTranslations
@@ -19,10 +18,10 @@ import frc.tecdroid3354.constants.RobotConstants
 import frc.tecdroid3354.constants.RobotConstants.IS_RED_ALLIANCE
 import frc.tecdroid3354.constants.RobotMode
 import frc.tecdroid3354.constants.RobotTransformations
-import frc.tecdroid3354.subsystems.angularPosition.JointSubsystem
-import frc.tecdroid3354.subsystems.angularVelocity.FlywheelSubsystem
+import frc.tecdroid3354.subsystems.templates.angularPosition.JointSubsystem
+import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelSubsystem
 import frc.tecdroid3354.subsystems.drive.Drive
-import frc.tecdroid3354.subsystems.linearDisplacement.ElevatorSubsystem
+import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorSubsystem
 import frc.tecdroid3354.subsystems.vision.Vision
 import frc.tecdroid3354.utils.InstantCommand
 import frc.tecdroid3354.utils.metersPerSecond

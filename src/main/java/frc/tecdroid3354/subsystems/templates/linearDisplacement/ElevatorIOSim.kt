@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.linearDisplacement
+package frc.tecdroid3354.subsystems.templates.linearDisplacement
 
 import com.ctre.phoenix6.signals.MotorAlignmentValue
 import com.ctre.phoenix6.sim.TalonFXSimState
@@ -17,7 +17,7 @@ import frc.tecdroid3354.constants.SubsystemsControlRequests
 import frc.tecdroid3354.constants.SubsystemsMotionTargets
 import frc.tecdroid3354.constants.SubsystemsMovementLimits
 import frc.tecdroid3354.constants.SubsystemsPresetTargets
-import frc.tecdroid3354.subsystems.linearDisplacement.ElevatorConstants.Mechanical
+import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorConstants.Mechanical
 import frc.tecdroid3354.utils.interfaces.MotorIO
 import frc.tecdroid3354.utils.devices.OpTalonFX
 import frc.tecdroid3354.utils.kilograms

@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.angularVelocity
+package frc.tecdroid3354.subsystems.templates.angularVelocity
 
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs
 import com.ctre.phoenix6.configs.MotionMagicConfigs
@@ -17,7 +17,6 @@ import frc.tecdroid3354.constants.RobotTelemetry
 import frc.tecdroid3354.constants.SimConstants
 import frc.tecdroid3354.constants.SubsystemsControlGains
 import frc.tecdroid3354.constants.SubsystemsMotionTargets
-import frc.tecdroid3354.subsystems.angularPosition.JointConstants
 import frc.tecdroid3354.utils.amps
 import frc.tecdroid3354.utils.devices.KrakenMotors
 import frc.tecdroid3354.utils.kilogramSquareMeters

@@ -1,4 +1,4 @@
-package frc.tecdroid3354.subsystems.angularPosition
+package frc.tecdroid3354.subsystems.templates.angularPosition
 
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.wpilibj.Alert
@@ -6,6 +6,7 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase
 import frc.tecdroid3354.constants.SubsystemsControlGains
 import frc.tecdroid3354.constants.SubsystemsPresetTargets
 import frc.tecdroid3354.constants.SubsystemsTunableTargets
+import frc.tecdroid3354.subsystems.templates.angularPosition.JointIOInputsAutoLogged
 import frc.tecdroid3354.utils.degrees
 import frc.tecdroid3354.utils.interfaces.MotorIOInputsAutoLogged
 import org.littletonrobotics.junction.Logger

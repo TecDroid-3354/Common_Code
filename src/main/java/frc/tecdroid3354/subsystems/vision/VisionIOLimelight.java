@@ -36,6 +36,8 @@ public class VisionIOLimelight implements VisionIO {
     private final DoubleSubscriber latencySubscriber;
     private final DoubleSubscriber txSubscriber;
     private final DoubleSubscriber tySubscriber;
+    private final DoubleSubscriber tidSubscriber;
+    private final DoubleArraySubscriber targetPoseSubscriber;
     private final DoubleArraySubscriber megatag1Subscriber;
     private final DoubleArraySubscriber megatag2Subscriber;
 
@@ -53,6 +55,11 @@ public class VisionIOLimelight implements VisionIO {
         latencySubscriber = table.getDoubleTopic("tl").subscribe(0.0);
         txSubscriber = table.getDoubleTopic("tx").subscribe(0.0);
         tySubscriber = table.getDoubleTopic("ty").subscribe(0.0);
+        tidSubscriber = table.getDoubleTopic("tid").subscribe(-1.0);
+
+        // Target pose in camera space for distance calculation
+        targetPoseSubscriber = table.getDoubleArrayTopic("targetpose_cameraspace").subscribe(new double[] {});
+
         megatag1Subscriber = table.getDoubleArrayTopic("botpose_wpiblue").subscribe(new double[] {});
         megatag2Subscriber = table.getDoubleArrayTopic("botpose_orb_wpiblue").subscribe(new double[] {});
     }
@@ -62,9 +69,20 @@ public class VisionIOLimelight implements VisionIO {
         // Update connection status based on whether an update has been seen in the last 250ms
         inputs.connected = ((RobotController.getFPGATime() - latencySubscriber.getLastChange()) / 1000) < 250;
 
+        // Calculate distance to primary target
+        double[] targetPose = targetPoseSubscriber.get();
+        double distanceMeters = 0.0;
+        if (targetPose != null && targetPose.length >= 3) {
+            // Euclidean distance from camera to target using X, Y, Z components
+            distanceMeters = Math.sqrt(Math.pow(targetPose[0], 2) + Math.pow(targetPose[1], 2) + Math.pow(targetPose[2], 2));
+        }
+
         // Update target observation
         inputs.latestTargetObservation = new TargetObservation(
-                Rotation2d.fromDegrees(txSubscriber.get()), Rotation2d.fromDegrees(tySubscriber.get()));
+                Rotation2d.fromDegrees(txSubscriber.get()),
+                Rotation2d.fromDegrees(tySubscriber.get()),
+                distanceMeters,
+                (int) tidSubscriber.get());
 
         // Update orientation for MegaTag 2
         orientationPublisher.accept(new double[] {rotationSupplier.get().getDegrees(), 0.0, 0.0, 0.0, 0.0, 0.0});
