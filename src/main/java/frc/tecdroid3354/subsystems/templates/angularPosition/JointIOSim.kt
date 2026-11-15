@@ -43,10 +43,12 @@ class JointIOSim: JointIO {
     )
 
     private val leadMotorReal     : OpTalonFX = OpTalonFX(
-        JointConstants.Identification.LEAD_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME
+        JointConstants.Identification.LEAD_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME,
+        JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY
     )
     private val followerMotorReal : OpTalonFX = OpTalonFX(
-        JointConstants.Identification.FOLLOWER_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME
+        JointConstants.Identification.FOLLOWER_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME,
+        JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY
     )
 
     private val leadMotorSim        : TalonFXSimState = leadMotorReal.getMotorInstance().simState
@@ -119,8 +121,7 @@ class JointIOSim: JointIO {
             }
         }
 
-        leadMotorReal.applyConfigAndClearFaults(newMotorsConfig)
-        followerMotorReal.applyConfigAndClearFaults(newMotorsConfig)
+        leadMotorReal.applySlotConfigs(newMotorsConfig.Slot0, newMotorsConfig.Slot1, newMotorsConfig.Slot2)
     }
 
     override fun setJointManualPosition(): Runnable {
@@ -128,12 +129,11 @@ class JointIOSim: JointIO {
             jointTargetPosition.mut_replace(jointManualTargetPosition)
 
             leadMotorReal.angularSubsystemPositionDynamicRequest(
-                SubsystemsControlRequests.JOINT_CONTROL_TYPE,
-                jointManualTargetPosition,
-                SubsystemsMovementLimits.JOINT_POSITION_LIMITS,
-                JointConstants.Mechanical.REDUCTION,
-                Optional.of(SubsystemsMotionTargets.JOINT_SECONDARY_MOTION_TARGETS),
-                Optional.empty(), Optional.empty()
+                controlType = SubsystemsControlRequests.JOINT_CONTROL_TYPE,
+                subsystemPosition = jointManualTargetPosition,
+                limits = SubsystemsMovementLimits.JOINT_POSITION_LIMITS,
+                reduction = JointConstants.Mechanical.REDUCTION,
+                newSubsystemMotionTargets = SubsystemsMotionTargets.JOINT_SECONDARY_MOTION_TARGETS
             )
         }
     }
@@ -143,12 +143,11 @@ class JointIOSim: JointIO {
             jointTargetPosition.mut_replace(jointPosition)
 
             leadMotorReal.angularSubsystemPositionDynamicRequest(
-                SubsystemsControlRequests.JOINT_CONTROL_TYPE,
-                jointPosition,
-                SubsystemsMovementLimits.JOINT_POSITION_LIMITS,
-                JointConstants.Mechanical.REDUCTION,
-                Optional.of(SubsystemsMotionTargets.JOINT_PRIMARY_MOTION_TARGETS),
-                Optional.empty(), Optional.empty()
+                controlType = SubsystemsControlRequests.JOINT_CONTROL_TYPE,
+                subsystemPosition = jointPosition,
+                limits = SubsystemsMovementLimits.JOINT_POSITION_LIMITS,
+                reduction = JointConstants.Mechanical.REDUCTION,
+                newSubsystemMotionTargets = SubsystemsMotionTargets.JOINT_PRIMARY_MOTION_TARGETS
             )
         }
     }
@@ -172,8 +171,8 @@ class JointIOSim: JointIO {
     }
 
     override fun initialMotorConfiguration() {
-        leadMotorReal.applyConfigAndClearFaults(JointConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
-        followerMotorReal.applyConfigAndClearFaults(JointConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
+        leadMotorReal.applyFullConfigAndClearFaults(JointConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
+        followerMotorReal.applyFullConfigAndClearFaults(JointConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
 
         followerMotorReal.follow(
             leadMotorReal.getMotorInstance(),

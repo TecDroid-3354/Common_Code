@@ -135,7 +135,7 @@ object RobotContainer
     /**
      * Configures the commands for [driverController]. Every subsystem interaction is done through [superstructure].
      */
-    private fun configureBindings() { // Would leave better commands in template, but I'm using a keyboard.
+    private fun configureBindings() {
         if (RobotConstants.ROBOT_MODE == RobotMode.SIM) {
             Trigger{ (BoundaryLimits.BLUE_TOWER_BOUNDARY.contains(mapleSimDrive.simulatedDriveTrainPose.translation)
                     || BoundaryLimits.RED_TOWER_BOUNDARY.contains(mapleSimDrive.simulatedDriveTrainPose.translation))
@@ -144,14 +144,14 @@ object RobotContainer
                 .onFalse(superstructure.homeArm())
         }
 
-        driverController.options() // Equivalent to Xbox .start()
+        driverController.options()
             .onTrue(superstructure.resetOdometryHeading(Optional.empty()))
 
-        driverController.square() // Equivalent to Xbox .a()
+        driverController.square()
             .whileTrue(superstructure.setArmManualControl())
             .onFalse(superstructure.homeArm())
 
-        driverController.L2() // Equivalent to .leftTrigger()
+        driverController.L2()
             .whileTrue(superstructure.setDriveTargetingCommand(
                 { if (IS_RED_ALLIANCE.asBoolean) TargetTranslations.RED_HUB else TargetTranslations.BLUE_HUB }
             ))

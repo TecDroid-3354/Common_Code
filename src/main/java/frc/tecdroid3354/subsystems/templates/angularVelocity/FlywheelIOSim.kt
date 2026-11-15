@@ -32,10 +32,12 @@ class FlywheelIOSim : FlywheelIO {
 
     private val leadMotorReal: OpTalonFX = OpTalonFX(
         FlywheelConstants.Identification.LEAD_MOTOR_ID,
-        FlywheelConstants.Identification.FLYWHEEL_CANBUS_NAME)
+        FlywheelConstants.Identification.FLYWHEEL_CANBUS_NAME,
+        FlywheelConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY)
     private val followerMotorReal: OpTalonFX = OpTalonFX(
         FlywheelConstants.Identification.FOLLOWER_MOTOR_ID,
-        FlywheelConstants.Identification.FLYWHEEL_CANBUS_NAME)
+        FlywheelConstants.Identification.FLYWHEEL_CANBUS_NAME,
+        FlywheelConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY)
 
     private val leadMotorSim: TalonFXSimState = leadMotorReal.getMotorInstance().simState
     private val followerMotorSim: TalonFXSimState = followerMotorReal.getMotorInstance().simState
@@ -111,8 +113,7 @@ class FlywheelIOSim : FlywheelIO {
             }
         }
 
-        leadMotorReal.applyConfigAndClearFaults(newMotorsConfig)
-        followerMotorReal.applyConfigAndClearFaults(newMotorsConfig)
+        leadMotorReal.applySlotConfigs(newMotorsConfig.Slot0, newMotorsConfig.Slot1, newMotorsConfig.Slot2)
     }
 
     override fun enableFlywheelManualVelocity(): Runnable {
@@ -120,10 +121,10 @@ class FlywheelIOSim : FlywheelIO {
             flywheelVelocityTarget.mut_replace(manualFlywheelVelocityTarget) // Update target velocity
 
             leadMotorReal.angularSubsystemVelocityRequest(
-                SubsystemsControlRequests.FLYWHEEL_CONTROL_TYPE,
-                manualFlywheelVelocityTarget,
-                SubsystemsMovementLimits.FLYWHEEL_VELOCITY_LIMITS,
-                FlywheelConstants.Mechanical.REDUCTION
+                controlType = SubsystemsControlRequests.FLYWHEEL_CONTROL_TYPE,
+                subsystemVelocity = manualFlywheelVelocityTarget,
+                limits = SubsystemsMovementLimits.FLYWHEEL_VELOCITY_LIMITS,
+                reduction = FlywheelConstants.Mechanical.REDUCTION
             )
         }
     }
@@ -133,10 +134,10 @@ class FlywheelIOSim : FlywheelIO {
             flywheelVelocityTarget.mut_replace(SubsystemsPresetTargets.FLYWHEEL_PRESET_RPM) // Update target velocity
 
             leadMotorReal.angularSubsystemVelocityRequest(
-                SubsystemsControlRequests.FLYWHEEL_CONTROL_TYPE,
-                SubsystemsPresetTargets.FLYWHEEL_PRESET_RPM,
-                SubsystemsMovementLimits.FLYWHEEL_VELOCITY_LIMITS,
-                FlywheelConstants.Mechanical.REDUCTION
+                controlType = SubsystemsControlRequests.FLYWHEEL_CONTROL_TYPE,
+                subsystemVelocity = SubsystemsPresetTargets.FLYWHEEL_PRESET_RPM,
+                limits = SubsystemsMovementLimits.FLYWHEEL_VELOCITY_LIMITS,
+                reduction = FlywheelConstants.Mechanical.REDUCTION
             )
         }
     }
@@ -145,10 +146,10 @@ class FlywheelIOSim : FlywheelIO {
             flywheelVelocityTarget.mut_replace(flywheelCalculatedVelocity) // Update target velocity
 
             leadMotorReal.angularSubsystemVelocityRequest(
-                SubsystemsControlRequests.FLYWHEEL_CONTROL_TYPE,
-                flywheelCalculatedVelocity,
-                SubsystemsMovementLimits.FLYWHEEL_VELOCITY_LIMITS,
-                FlywheelConstants.Mechanical.REDUCTION
+                controlType = SubsystemsControlRequests.FLYWHEEL_CONTROL_TYPE,
+                subsystemVelocity = flywheelCalculatedVelocity,
+                limits = SubsystemsMovementLimits.FLYWHEEL_VELOCITY_LIMITS,
+                reduction = FlywheelConstants.Mechanical.REDUCTION
             )
         }
     }
@@ -174,8 +175,8 @@ class FlywheelIOSim : FlywheelIO {
     }
 
     override fun initialMotorConfiguration() {
-        leadMotorReal.applyConfigAndClearFaults(FlywheelConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
-        followerMotorReal.applyConfigAndClearFaults(FlywheelConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
+        leadMotorReal.applyFullConfigAndClearFaults(FlywheelConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
+        followerMotorReal.applyFullConfigAndClearFaults(FlywheelConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
 
         followerMotorReal.follow(
             leadMotorReal.getMotorInstance(),

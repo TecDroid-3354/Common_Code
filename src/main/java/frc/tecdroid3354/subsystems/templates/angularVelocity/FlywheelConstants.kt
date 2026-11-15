@@ -84,6 +84,8 @@ object FlywheelConstants {
      * remains mostly untouched unless the Design or Electrical Teams change something.
      */
     object PhoenixMotorConfiguration {
+        const val ENABLE_HIGHER_FREQUENCY: Boolean = true
+
         val followerMotorAlignment: MotorAlignmentValue = MotorAlignmentValue.Aligned
 
         private val neutralMode: NeutralModeValue = NeutralModeValue.Coast

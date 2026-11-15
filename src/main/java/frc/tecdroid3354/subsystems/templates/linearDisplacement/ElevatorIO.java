@@ -8,30 +8,22 @@ import static edu.wpi.first.units.Units.*;
 
 /**
  * I/O (Input/Output) interface intended for any {@link Distance} driven subsystem, i.e. an Elevator.
- * Duplicate the motor-related fields inside {@link ElevatorIOInputs} for the number of motors in your subsystem,
- * or delete the follower motor fields if your subsystem is single-motor.
  * <p>
  * Any changes to this or any template present in the repository must be discussed with the area Lead(s) and Captain.
  * </p>
  * <p>
- * Why is this file in Java if our primary language is Kotlin?
- *  <p>
- *  - Java annotations (i.e. {@link org.littletonrobotics.junction.AutoLog @AutoLog}) are not present in kotlin.
- *      This is solvable using kapt, yet having this sort of bridge can make builds / deploys take significantly longer.
- *      Note that kapt is still being used, yet only to read the {@link org.littletonrobotics.junction.AutoLog @AutoLog}
- *      generated files in kotlin classes, not to create them.
- *  </p>
- *  <p>
- *  - When using kapt to generate classes, we have to mark every field of the {@link ElevatorIOInputs}
- *      as @JvmField, which is just annoying and impacts readability.
- *  </p>
+ * Keep all IO files in Java for correct behaviour of {@link org.littletonrobotics.junction.AutoLog @AutoLog}, since
+ * Java annotations are not native to Kotlin and workarounds impact readability and performance.
+ * </p>
+ * <p>
+ * Note that kapt is still being used, yet only to read the {@link org.littletonrobotics.junction.AutoLog @AutoLog}
+ * generated files in kotlin classes, not to create them.
  * </p>
  */
 public interface ElevatorIO {
     /**
      * Class intended to log all relevant fields that might change during a match.
      * These inputs may be used for:
-     *  <p>- Creating alerts (i.e. when a motor disconnects)</p>
      *  <p>- Tune ControlGains constants in AdvantageScope (using Mechanical Advantage's LoggedTunableNumber)</p>
      *  <p>- Replay a match in AdvantageScope (using Replay Mode)</p>
      *
@@ -39,7 +31,7 @@ public interface ElevatorIO {
      *  {@link org.littletonrobotics.junction.Logger Logger.processInputs(String, IOInputsAutoLogged)}
      *
      *  <p>
-     *      If you are having trouble with your generated {@link ElevatorIOInputsAutoLogged}, it is most probably
+     *      If you are having trouble with your generated {Mechanism}IOInputsAutoLogged, it is most probably
      *      because of wrong kapt configuration. Ask an Area Lead or Captain.
      *  </p>
      */
@@ -54,7 +46,7 @@ public interface ElevatorIO {
     /**
      * Intended to update any relevant fields in {@link ElevatorIOInputs ElevatorIOInputs}.
      * Might change depending on the implementation (i.e. simulation does not need to check motors' connectivity).
-     * @param inputs The generated {@link ElevatorIOInputsAutoLogged} object keeping track of everything.
+     * @param inputs The generated {Mechanism}IOInputsAutoLogged object keeping track of everything.
      */
     default void updateElevatorInputs(ElevatorIOInputs inputs,
                               MotorIO.MotorIOInputs leadMotorInputs, MotorIO.MotorIOInputs followerMotorInputs) {};
@@ -103,7 +95,7 @@ public interface ElevatorIO {
     default Runnable brakeElevatorMotors() { return null; };
 
     /**
-     * Applies the configuration inside {@link ElevatorConstants.PhoenixMotorConfiguration}. Follower commands are included.
+     * Applies the configuration inside {Mechanism}Constants.PhoenixMotorConfiguration. Follower commands are included.
      */
     default void initialMotorConfiguration() {};
 }

@@ -13,7 +13,6 @@
 
 package frc.tecdroid3354.subsystems.drive;
 
-import static edu.wpi.first.units.Units.Amps;
 import static frc.tecdroid3354.utils.PhoenixUtil.*;
 
 import com.ctre.phoenix6.BaseStatusSignal;
@@ -222,24 +221,24 @@ public class ModuleIOTalonFX implements ModuleIO {
 
     @Override
     public void updateDriveMotorControlGains() {
+        // Only applies Slot0 Configs (we never use other slots for chassis) to avoid reapplying every single config
         driveConfig.Slot0 = SubsystemsControlGains.INSTANCE.getDRIVE_MOTOR_PRIMARY_GAINS().updatePhoenixSlot0Configs();
-        tryUntilOk(5, () -> driveTalon.getConfigurator().apply(driveConfig, 0.25));
+        tryUntilOk(5, () -> driveTalon.getConfigurator().apply(driveConfig.Slot0, 0.25));
     }
 
     @Override
     public void updateSteerMotorControlGains() {
+        // Only applies Slot0 Configs (we never use other slots for chassis) to avoid reapplying every single config
         turnConfig.Slot0 = SubsystemsControlGains.INSTANCE.getSTEER_MOTOR_PRIMARY_GAINS().updatePhoenixSlot0Configs()
                 .withStaticFeedforwardSign(SwerveTunerConstants.STEER_FEEDFORWARD_SIGN_VALUE);
-        tryUntilOk(5, () -> turnTalon.getConfigurator().apply(turnConfig, 0.25));
+        tryUntilOk(5, () -> turnTalon.getConfigurator().apply(turnConfig.Slot0, 0.25));
     }
 
     @Override
-    public void updateCurrentLimits(CurrentLimitsConfigs driveLimits, CurrentLimitsConfigs steerLimits) {
-        driveConfig.CurrentLimits = driveLimits;
-        turnConfig.CurrentLimits = steerLimits;
-
-        tryUntilOk(5, () -> driveTalon.getConfigurator().apply(driveConfig, 0.25));
-        tryUntilOk(5, () -> turnTalon.getConfigurator().apply(turnConfig, 0.25));
+    public void updateCurrentLimits(CurrentLimitsConfigs driveLimits, CurrentLimitsConfigs turnLimits) {
+        // Only updates the Current Limits to avoid reapplying every single config
+        tryUntilOk(5, () -> driveTalon.getConfigurator().apply(driveLimits, 0.25));
+        tryUntilOk(5, () -> turnTalon.getConfigurator().apply(turnLimits, 0.25));
     }
 
     @Override

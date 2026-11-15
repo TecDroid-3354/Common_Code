@@ -24,10 +24,12 @@ import java.util.Optional
 class ElevatorIOTalonFX : ElevatorIO {
     // Make sure to configure it.
     private val leadMotorController : OpTalonFX = OpTalonFX(Identification.LEAD_MOTOR_ID,
-                                                            Identification.ELEVATOR_CANBUS_NAME)
+                                                            Identification.ELEVATOR_CANBUS_NAME,
+                                                            ElevatorConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY)
     // Make sure to configure it and set it as follower.
     private val followerMotorController : OpTalonFX = OpTalonFX(Identification.FOLLOWER_MOTOR_ID,
-                                                            Identification.ELEVATOR_CANBUS_NAME)
+                                                            Identification.ELEVATOR_CANBUS_NAME,
+                                                            ElevatorConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY)
     private val elevatorTargetDisplacement : MutDistance = Meters.mutable(0.0)
     private val elevatorManualTargetDisplacement: MutDistance = Meters.mutable(0.0)
 
@@ -65,8 +67,7 @@ class ElevatorIOTalonFX : ElevatorIO {
             }
         }
 
-        leadMotorController.applyConfigAndClearFaults(newMotorsConfig)
-        followerMotorController.applyConfigAndClearFaults(newMotorsConfig)
+        leadMotorController.applySlotConfigs(newMotorsConfig.Slot0, newMotorsConfig.Slot1, newMotorsConfig.Slot2)
     }
 
     override fun setElevatorManualTargetDisplacement(): Runnable {
@@ -74,14 +75,13 @@ class ElevatorIOTalonFX : ElevatorIO {
             this.elevatorTargetDisplacement.mut_replace(elevatorManualTargetDisplacement)
 
             leadMotorController.linearSubsystemPositionDynamicRequest(
-                SubsystemsControlRequests.ELEVATOR_CONTROL_TYPE,
-                elevatorManualTargetDisplacement,
-                SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS,
-                Mechanical.SPROCKET,
-                Mechanical.REDUCTION,
+                controlType = SubsystemsControlRequests.ELEVATOR_CONTROL_TYPE,
+                subsystemDisplacement = elevatorManualTargetDisplacement,
+                limits = SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS,
+                sprocket = Mechanical.SPROCKET,
+                reduction = Mechanical.REDUCTION,
                 // Note how the SECONDARY motion targets are used when using manual target displacement
-                Optional.of(SubsystemsMotionTargets.ELEVATOR_SECONDARY_MOTION_TARGETS),
-                Optional.empty(), Optional.empty()
+                newSubsystemMotionTargets = SubsystemsMotionTargets.ELEVATOR_SECONDARY_MOTION_TARGETS
             )
         }
     }
@@ -91,13 +91,12 @@ class ElevatorIOTalonFX : ElevatorIO {
             this.elevatorTargetDisplacement.mut_replace(elevatorTargetDisplacement)
 
             leadMotorController.linearSubsystemPositionDynamicRequest(
-                SubsystemsControlRequests.ELEVATOR_CONTROL_TYPE,
-                elevatorTargetDisplacement,
-                SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS,
-                Mechanical.SPROCKET,
-                Mechanical.REDUCTION,
-                Optional.of(SubsystemsMotionTargets.ELEVATOR_PRIMARY_MOTION_TARGETS),
-                Optional.empty(), Optional.empty()
+                controlType = SubsystemsControlRequests.ELEVATOR_CONTROL_TYPE,
+                subsystemDisplacement = elevatorTargetDisplacement,
+                limits = SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS,
+                sprocket = Mechanical.SPROCKET,
+                reduction = Mechanical.REDUCTION,
+                newSubsystemMotionTargets = SubsystemsMotionTargets.ELEVATOR_PRIMARY_MOTION_TARGETS
             )
         }
     }
@@ -121,8 +120,8 @@ class ElevatorIOTalonFX : ElevatorIO {
     }
 
     override fun initialMotorConfiguration() {
-        leadMotorController.applyConfigAndClearFaults(ElevatorConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
-        followerMotorController.applyConfigAndClearFaults(ElevatorConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
+        leadMotorController.applyFullConfigAndClearFaults(ElevatorConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
+        followerMotorController.applyFullConfigAndClearFaults(ElevatorConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
 
         followerMotorController.follow(
             leadMotorController.getMotorInstance(),

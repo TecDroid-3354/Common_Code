@@ -55,6 +55,8 @@ object ElevatorConstants {
      * In case you subsystem motors use RevLib or other API, it must be specified in the object name.
      */
     object PhoenixMotorConfiguration {
+        const val ENABLE_HIGHER_FREQUENCY: Boolean = false
+
         val followerMotorAlignment: MotorAlignmentValue = MotorAlignmentValue.Aligned
 
         private val neutralMode: NeutralModeValue = NeutralModeValue.Brake

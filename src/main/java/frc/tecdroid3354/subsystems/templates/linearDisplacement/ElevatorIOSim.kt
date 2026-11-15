@@ -60,9 +60,11 @@ class ElevatorIOSim: ElevatorIO {
     //      which should be used while connected to the robot.
     //
     private val leadMotorReal: OpTalonFX =
-        OpTalonFX(ElevatorConstants.Identification.LEAD_MOTOR_ID, ElevatorConstants.Identification.ELEVATOR_CANBUS_NAME)
+        OpTalonFX(ElevatorConstants.Identification.LEAD_MOTOR_ID, ElevatorConstants.Identification.ELEVATOR_CANBUS_NAME,
+            ElevatorConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY)
     private val followerMotorReal: OpTalonFX =
-        OpTalonFX(ElevatorConstants.Identification.FOLLOWER_MOTOR_ID, ElevatorConstants.Identification.ELEVATOR_CANBUS_NAME)
+        OpTalonFX(ElevatorConstants.Identification.FOLLOWER_MOTOR_ID, ElevatorConstants.Identification.ELEVATOR_CANBUS_NAME,
+            ElevatorConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY)
 
     // It is important that the Sim Motors come directly from real motors
     private val leadMotorSim: TalonFXSimState = leadMotorReal.getMotorInstance().simState
@@ -139,16 +141,7 @@ class ElevatorIOSim: ElevatorIO {
             }
         }
 
-        leadMotorReal.applyConfigAndClearFaults(newMotorsConfig)
-        followerMotorReal.applyConfigAndClearFaults(newMotorsConfig)
-
-        Logger.recordOutput("Elevator/Recorded Slot0 kP", newMotorsConfig.Slot0.kP)
-        Logger.recordOutput("Elevator/Recorded Slot0 kI", newMotorsConfig.Slot0.kI)
-        Logger.recordOutput("Elevator/Recorded Slot0 kD", newMotorsConfig.Slot0.kD)
-        Logger.recordOutput("Elevator/Recorded Slot0 kS", newMotorsConfig.Slot0.kS)
-        Logger.recordOutput("Elevator/Recorded Slot0 kV", newMotorsConfig.Slot0.kV)
-        Logger.recordOutput("Elevator/Recorded Slot0 kA", newMotorsConfig.Slot0.kA)
-        Logger.recordOutput("Elevator/Recorded Slot0 kG", newMotorsConfig.Slot0.kG)
+        leadMotorReal.applySlotConfigs(newMotorsConfig.Slot0, newMotorsConfig.Slot1, newMotorsConfig.Slot2)
     }
 
     override fun setElevatorManualTargetDisplacement(): Runnable {
@@ -156,14 +149,13 @@ class ElevatorIOSim: ElevatorIO {
             this.elevatorTargetDisplacement.mut_replace(elevatorManualTargetDisplacement)
 
             leadMotorReal.linearSubsystemPositionDynamicRequest(
-                SubsystemsControlRequests.ELEVATOR_CONTROL_TYPE,
-                elevatorManualTargetDisplacement,
-                SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS,
-                Mechanical.SPROCKET,
-                Mechanical.REDUCTION,
+                controlType = SubsystemsControlRequests.ELEVATOR_CONTROL_TYPE,
+                subsystemDisplacement = elevatorManualTargetDisplacement,
+                limits = SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS,
+                sprocket = Mechanical.SPROCKET,
+                reduction = Mechanical.REDUCTION,
                 // Note how the SECONDARY motion targets are used when using manual target displacement
-                Optional.of(SubsystemsMotionTargets.ELEVATOR_SECONDARY_MOTION_TARGETS),
-                Optional.empty(), Optional.empty()
+                newSubsystemMotionTargets = SubsystemsMotionTargets.ELEVATOR_SECONDARY_MOTION_TARGETS
             )
         }
     }
@@ -173,13 +165,12 @@ class ElevatorIOSim: ElevatorIO {
             this.elevatorTargetDisplacement.mut_replace(elevatorTargetDisplacement)
 
             leadMotorReal.linearSubsystemPositionDynamicRequest(
-                SubsystemsControlRequests.ELEVATOR_CONTROL_TYPE,
-                elevatorTargetDisplacement,
-                SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS,
-                Mechanical.SPROCKET,
-                Mechanical.REDUCTION,
-                Optional.of(SubsystemsMotionTargets.ELEVATOR_PRIMARY_MOTION_TARGETS),
-                Optional.empty(), Optional.empty()
+                controlType = SubsystemsControlRequests.ELEVATOR_CONTROL_TYPE,
+                subsystemDisplacement = elevatorTargetDisplacement,
+                limits = SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS,
+                sprocket = Mechanical.SPROCKET,
+                reduction = Mechanical.REDUCTION,
+                newSubsystemMotionTargets = SubsystemsMotionTargets.ELEVATOR_PRIMARY_MOTION_TARGETS
             )
         }
     }
@@ -203,8 +194,8 @@ class ElevatorIOSim: ElevatorIO {
     }
 
     override fun initialMotorConfiguration() {
-        leadMotorReal.applyConfigAndClearFaults(ElevatorConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
-        followerMotorReal.applyConfigAndClearFaults(ElevatorConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
+        leadMotorReal.applyFullConfigAndClearFaults(ElevatorConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
+        followerMotorReal.applyFullConfigAndClearFaults(ElevatorConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
 
         followerMotorReal.follow(
             leadMotorReal.getMotorInstance(),

@@ -14,10 +14,12 @@ import java.util.Optional
 
 class JointIOTalonFX: JointIO {
     private val leadMotorController: OpTalonFX = OpTalonFX(
-        JointConstants.Identification.LEAD_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME
+        JointConstants.Identification.LEAD_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME,
+        JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY
     )
     private val followerMotorController: OpTalonFX = OpTalonFX(
-        JointConstants.Identification.FOLLOWER_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME
+        JointConstants.Identification.FOLLOWER_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME,
+        JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY
     )
 
     private val jointTargetPosition: MutAngle = Degrees.mutable(0.0)
@@ -56,8 +58,7 @@ class JointIOTalonFX: JointIO {
             }
         }
 
-        leadMotorController.applyConfigAndClearFaults(newMotorsConfig)
-        followerMotorController.applyConfigAndClearFaults(newMotorsConfig)
+        leadMotorController.applySlotConfigs(newMotorsConfig.Slot0, newMotorsConfig.Slot1, newMotorsConfig.Slot2)
     }
 
     override fun setJointManualPosition(): Runnable {
@@ -65,12 +66,11 @@ class JointIOTalonFX: JointIO {
             jointTargetPosition.mut_replace(jointManualTargetPosition)
 
             leadMotorController.angularSubsystemPositionDynamicRequest(
-                SubsystemsControlRequests.JOINT_CONTROL_TYPE,
-                jointManualTargetPosition,
-                SubsystemsMovementLimits.JOINT_POSITION_LIMITS,
-                JointConstants.Mechanical.REDUCTION,
-                Optional.of(SubsystemsMotionTargets.JOINT_SECONDARY_MOTION_TARGETS),
-                Optional.empty(), Optional.empty()
+                controlType = SubsystemsControlRequests.JOINT_CONTROL_TYPE,
+                subsystemPosition = jointManualTargetPosition,
+                limits = SubsystemsMovementLimits.JOINT_POSITION_LIMITS,
+                reduction = JointConstants.Mechanical.REDUCTION,
+                newSubsystemMotionTargets = SubsystemsMotionTargets.JOINT_SECONDARY_MOTION_TARGETS
             )
         }
     }
@@ -80,12 +80,11 @@ class JointIOTalonFX: JointIO {
             jointTargetPosition.mut_replace(jointPosition)
 
             leadMotorController.angularSubsystemPositionDynamicRequest(
-                SubsystemsControlRequests.JOINT_CONTROL_TYPE,
-                jointPosition,
-                SubsystemsMovementLimits.JOINT_POSITION_LIMITS,
-                JointConstants.Mechanical.REDUCTION,
-                Optional.of(SubsystemsMotionTargets.JOINT_PRIMARY_MOTION_TARGETS),
-                Optional.empty(), Optional.empty()
+                controlType = SubsystemsControlRequests.JOINT_CONTROL_TYPE,
+                subsystemPosition = jointPosition,
+                limits = SubsystemsMovementLimits.JOINT_POSITION_LIMITS,
+                reduction = JointConstants.Mechanical.REDUCTION,
+                newSubsystemMotionTargets = SubsystemsMotionTargets.JOINT_PRIMARY_MOTION_TARGETS
             )
         }
     }
@@ -109,8 +108,8 @@ class JointIOTalonFX: JointIO {
     }
 
     override fun initialMotorConfiguration() {
-        leadMotorController.applyConfigAndClearFaults(JointConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
-        followerMotorController.applyConfigAndClearFaults(JointConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
+        leadMotorController.applyFullConfigAndClearFaults(JointConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
+        followerMotorController.applyFullConfigAndClearFaults(JointConstants.PhoenixMotorConfiguration.initialMotorsConfiguration)
 
         followerMotorController.follow(
             leadMotorController.getMotorInstance(),

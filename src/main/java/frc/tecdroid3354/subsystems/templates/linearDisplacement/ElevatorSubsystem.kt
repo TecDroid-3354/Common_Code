@@ -70,6 +70,7 @@ class ElevatorSubsystem(private val io: ElevatorIO): SubsystemBase(ElevatorConst
     fun setElevatorManualTargetDisplacement(): Runnable {
         return io.setElevatorManualTargetDisplacement()
     }
+
     /**
      * Clamps the desired [targetDisplacement] within the limits defined in [ElevatorConstants] and
      * passes the result to the [io] layer to command the motors.

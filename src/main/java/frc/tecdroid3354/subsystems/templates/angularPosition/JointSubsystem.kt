@@ -2,6 +2,7 @@ package frc.tecdroid3354.subsystems.templates.angularPosition
 
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.wpilibj.Alert
+import edu.wpi.first.wpilibj.DriverStation
 import edu.wpi.first.wpilibj2.command.SubsystemBase
 import frc.tecdroid3354.constants.SubsystemsControlGains
 import frc.tecdroid3354.constants.SubsystemsPresetTargets
@@ -36,9 +37,6 @@ class JointSubsystem(private val io: JointIO): SubsystemBase(JointConstants.Tele
         // alert = notConnected ? true : false
         leadMotorDisconnectedAlert.set(leadMotorInputs.isConnected.not())
         followerMotorDisconnectedAlert.set(followerMotorInputs.isConnected.not())
-
-        // Update 2d and 3d (if applicable) visualization of the mechanism. Mechanism is logged inside the method.
-        //visualizer.updateElevatorVisualization(inputs.elevatorDisplacement)
 
         if (SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.hadTunableUpdated()) {
             io.updateJointMotorsControlGains(0) // Updates slot0 because is the primary set
