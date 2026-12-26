@@ -1,5 +1,11 @@
 @AGENTS.md
 
+# Commits
+
+When asked to generate a commit, **only write the commit message** and show it to the user for review. Do not run
+`git add`, `git commit` or any other command that changes git. You may ask whether it is ready to commit, and commit only
+after the user says yes. Never push unless explicitly asked.
+
 # Generating Subsystems from Templates
 
 `AGENTS.md` (imported above) covers the architecture and the utility API. This file covers how to turn a template into a
