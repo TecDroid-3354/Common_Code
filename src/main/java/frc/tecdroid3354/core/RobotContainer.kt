@@ -131,8 +131,9 @@ object RobotContainer
         // If not configured, the autoChooser may return Null inside getAutonomousCommand()
         autoChooser.addDefaultOption("None", Commands.none())
 
-        autoChooser.addOption("One_Sweep_Test", AutoBuilder.buildAuto("Left_One_Sweep"))
-        autoChooser.addOption("Two_Sweep_Test", AutoBuilder.buildAuto("Left_Two_Sweep"))
+        autoChooser.addOption("Test_Fixed_Square_2x2", AutoBuilder.buildAuto("Test_Fixed_Square_2x2"))
+        autoChooser.addOption("Test_Rotating_Square_2x2", AutoBuilder.buildAuto("Test_Rotating_Square_2x2"))
+        autoChooser.addOption("Test_Figure_8", AutoBuilder.buildAuto("Test_Figure_8"))
     }
 
     /**
