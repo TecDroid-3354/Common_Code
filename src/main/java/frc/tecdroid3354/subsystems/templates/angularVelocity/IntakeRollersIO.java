@@ -80,7 +80,7 @@ public interface IntakeRollersIO {
      * @see #updateIntakeRollersManualVelocity(AngularVelocity)
      * @return A {@link Runnable} setting the subsystem manual target velocity
      */
-    default Runnable enableIntakeRollersManualVelocity() { return null; }
+    default Runnable enableIntakeRollersManualVelocity() { return () -> {}; }
 
     /**
      * Only if applicable.
@@ -89,32 +89,32 @@ public interface IntakeRollersIO {
      * <p>Make sure to update your subsystem target velocity variable for telemetry</p>
      * @return A {@link Runnable} setting the subsystem preset target velocity
      */
-    default Runnable enableIntakeRollersVelocity(AngularVelocity targetVelocity) { return null; }
+    default Runnable enableIntakeRollersVelocity(AngularVelocity targetVelocity) { return () -> {}; }
 
     /**
      * Disables the subsystem motors.
      * @return A {@link Runnable} stopping the subsystem
      */
-    default Runnable stopIntakeRollers() { return null; }
+    default Runnable stopIntakeRollers() { return () -> {}; }
 
     /**
      * If the motors are stalled, they will automatically stop and block any control request. If this was caused by
      * a game piece jam or a mechanism malfunction that got solved mid-match, you need to manually called this method
      * to re-enable motor control. Make sure it has a binding in the controller.
      */
-    default Runnable clearIntakeRollersStallState() { return null; }
+    default Runnable clearIntakeRollersStallState() { return () -> {}; }
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to coast for easier manipulation.
      * @return A {@link Runnable} coasting all subsystem motors
      */
-    default Runnable coastIntakeRollersMotors() { return null; }
+    default Runnable coastIntakeRollersMotors() { return () -> {}; }
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to brake to avoid unintended movement during match.
      * @return A {@link Runnable} braking all subsystem motors
      */
-    default Runnable brakeIntakeRollersMotors() { return null; }
+    default Runnable brakeIntakeRollersMotors() { return () -> {}; }
 
     /**
      * Applies the configuration inside {@link IntakeRollersConstants.PhoenixMotorConfiguration}. Follower commands are included.

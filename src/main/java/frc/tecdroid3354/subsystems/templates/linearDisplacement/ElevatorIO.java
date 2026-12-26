@@ -71,18 +71,18 @@ public interface ElevatorIO {
      * Changes the target displacement of the subsystem to the one set
      * in {@link #updateElevatorManualDisplacement(Distance)}
      */
-    default Runnable setElevatorManualTargetDisplacement() { return null; };
+    default Runnable setElevatorManualTargetDisplacement() { return () -> {}; };
 
     /**
      * Changes the target displacement of the subsystem.
      * @param elevatorTargetDisplacement The desired displacement for the subsystem.
      */
-    default Runnable setElevatorTargetDisplacement(Distance elevatorTargetDisplacement) { return null; };
+    default Runnable setElevatorTargetDisplacement(Distance elevatorTargetDisplacement) { return () -> {}; };
 
     /**
      * Stops the Elevator motors. Intended for SysId, or an abrupt manual stop.
      */
-    default Runnable stopElevator() { return null; };
+    default Runnable stopElevator() { return () -> {}; };
 
     /**
      * <p><b>Not used to store the subsystem</b></p>
@@ -91,29 +91,29 @@ public interface ElevatorIO {
      * is set the hard stop known position. All other control requests are blocked during this process; use the dedicated
      * method to interrupt the homing sequence and get control back at any moment, or wait for the sequence to stop.
      */
-    default Runnable startElevatorHoming() { return null; }
+    default Runnable startElevatorHoming() { return () -> {}; }
 
     /**
      * Stops the homing sequence. Normal subsystem control is re-enabled.
      */
-    default Runnable stopElevatorHoming() { return null; }
+    default Runnable stopElevatorHoming() { return () -> {}; }
 
     /**
      * If the motors are stalled, they will automatically stop and block any control request. If this was caused by
      * a game piece jam or a mechanism malfunction that got solved mid-match, you need to manually called this method
      * to re-enable motor control. Make sure it has a binding in the controller.
      */
-    default Runnable clearElevatorStallState() { return null; }
+    default Runnable clearElevatorStallState() { return () -> {}; }
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to coast for easier manipulation.
      */
-    default Runnable coastElevatorMotors() { return null; };
+    default Runnable coastElevatorMotors() { return () -> {}; };
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to brake to avoid unintended movement during match.
      */
-    default Runnable brakeElevatorMotors() { return null; };
+    default Runnable brakeElevatorMotors() { return () -> {}; };
 
     /**
      * Applies the configuration inside {Mechanism}Constants.PhoenixMotorConfiguration. Follower commands are included.

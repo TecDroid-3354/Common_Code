@@ -27,24 +27,41 @@ import frc.tecdroid3354.generated.SwerveTunerConstants;
 
 import java.util.Queue;
 
-/** IO implementation for Pigeon 2. */
+/**
+ * IO implementation for Pigeon 2.
+ *
+ * <p>Axis conventions (same as WPILib): X points to the front of the robot, Y to its left and Z up. Every rotation is
+ * positive counterclockwise when looking from the tip of its axis towards the robot (right-hand rule):
+ * <ul>
+ *   <li><b>Yaw:</b> around Z. Positive when turning left.
+ *   <li><b>Pitch:</b> around Y. Positive with the nose down.
+ *   <li><b>Roll:</b> around X. Positive with the left side up.
+ * </ul>
+ *
+ * <p>This expects the Pigeon to be mounted flat, with its X axis pointing to the front of the robot. If it is mounted in
+ * any other way, do NOT swap the signals here: set its mount pose in the {@link Pigeon2Configuration} instead, which
+ * corrects all the angles and the "World" velocities used in this class.
+ */
 public class GyroIOPigeon2 implements GyroIO {
     private final Pigeon2 pigeon =
             new Pigeon2(SwerveTunerConstants.DrivetrainConstants.Pigeon2Id, CanBuses.INSTANCE.getCANIVORE_CANBUS());
     private final StatusSignal<Angle> yaw = pigeon.getYaw();
     private final Queue<Double> yawPositionQueue;
     private final Queue<Double> yawTimestampQueue;
+    // Yaw is around the Z axis
     private final StatusSignal<AngularVelocity> yawVelocity = pigeon.getAngularVelocityZWorld();
 
     private final StatusSignal<Angle> pitch = pigeon.getPitch();
     private final Queue<Double> pitchPositionQueue;
     private final Queue<Double> pitchTimestampQueue;
-    private final StatusSignal<AngularVelocity> pitchVelocity = pigeon.getAngularVelocityXWorld();
+    // Pitch is around the Y axis
+    private final StatusSignal<AngularVelocity> pitchVelocity = pigeon.getAngularVelocityYWorld();
 
     private final StatusSignal<Angle> roll = pigeon.getRoll();
     private final Queue<Double> rollPositionQueue;
     private final Queue<Double> rollTimestampQueue;
-    private final StatusSignal<AngularVelocity> rollVelocity = pigeon.getAngularVelocityYWorld();
+    // Roll is around the X axis
+    private final StatusSignal<AngularVelocity> rollVelocity = pigeon.getAngularVelocityXWorld();
 
     public GyroIOPigeon2() {
         pigeon.getConfigurator().apply(new Pigeon2Configuration());
@@ -71,7 +88,10 @@ public class GyroIOPigeon2 implements GyroIO {
 
     @Override
     public void updateInputs(GyroIOInputs inputs) {
-        inputs.connected = BaseStatusSignal.refreshAll(yaw, yawVelocity).equals(StatusCode.OK);
+        inputs.connected = BaseStatusSignal.refreshAll(
+                yaw, yawVelocity,
+                pitch, pitchVelocity,
+                roll, rollVelocity).equals(StatusCode.OK);
 
         // Yaw inputs
         inputs.yawPosition = Rotation2d.fromDegrees(yaw.getValueAsDouble());

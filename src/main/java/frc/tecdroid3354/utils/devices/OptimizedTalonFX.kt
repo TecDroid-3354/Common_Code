@@ -259,15 +259,11 @@ class OpTalonFX(private val id: Int, private val canBus: CANBus = CanBuses.RIO_C
         isHoming = true
     }
 
-    /** Stops the motor, cleans the [homingDebouncer] and sets [isHoming] to false
+    /** Cancels homing through [stopMotor]. If the motor is not homing, it does nothing, so other requests are not interrupted.
      * If [isFollower], an [IllegalCallerException] will be thrown. */
     fun stopHoming() {
         if (isFollower) { throw commandToFollowerException() }
-        if (isHoming) {
-            stopMotor()
-            homingDebouncer.calculate(false)
-            isHoming = false
-        }
+        if (isHoming) stopMotor() // Also cancels homing
     }
 
     /** Call this method periodically, after signal updates in [updateInputs]. If [isHoming] = false, or if the motor
@@ -277,7 +273,7 @@ class OpTalonFX(private val id: Int, private val canBus: CANBus = CanBuses.RIO_C
      * it will be stopped, its position will be set to [homingConfig].homedMotorPosition, [clearStallState] will be called,
      * [homingDebouncer] will be reset and [isHoming] will be set to false.
      *
-     * You can cancel this process manually anytime by calling [stopHoming] */
+     * You can cancel this process manually anytime by calling [stopHoming] or [stopMotor] */
     private fun handleHomingState() {
         if (!isHoming || isFollower) return
 
@@ -291,11 +287,9 @@ class OpTalonFX(private val id: Int, private val canBus: CANBus = CanBuses.RIO_C
                 abs(velocityRps) <= abs(homingConfig.stallVelocity.rotationsPerSecond)
 
         if (homingDebouncer.calculate(hitHomedPosition)) {
-            stopMotor()
+            stopMotor() // Also ends homing
             motor.setPosition(homingConfig.homedMotorPosition)
             clearStallState()
-            homingDebouncer.calculate(false)
-            isHoming = false
         }
     }
 
@@ -788,9 +782,12 @@ class OpTalonFX(private val id: Int, private val canBus: CANBus = CanBuses.RIO_C
     /** Changes Neutral Mode to Brake */
     fun brake() { motor.setNeutralMode(NeutralModeValue.Brake) }
 
-    /** Just stops the motor. Must be called only by lead motor. */
+    /** Stops the motor and cancels homing, which would otherwise move the motor again on the next loop.
+     * Must be called only by lead motor. */
     fun stopMotor() {
         if (isFollower) { throw commandToFollowerException() }
+        homingDebouncer.calculate(false)
+        isHoming = false
         motor.stopMotor()
     }
 }

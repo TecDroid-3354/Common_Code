@@ -41,7 +41,7 @@ public class VisionConstants {
     };
 
     // Robot to camera transforms
-    // For limelight, you need to configure this in the Web UI (used in real robot) and here (used in simulation)
+    // For limelight, confirm the transformation in the Web UI (used in real robot) and here (used in simulation and calculations)
 
     // Translation Components
     // x: LL Forward

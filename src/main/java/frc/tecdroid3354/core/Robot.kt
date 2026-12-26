@@ -39,8 +39,9 @@ object Robot : LoggedRobot() {
     }
 
     override fun robotInit() {
-        // For PathPlanner Auto Building to work with Named Commands. Must be called during robot init.
-        RobotContainer.registerNamedCommandsInit()
+        // Kotlin objects are not created until they are first used. This line does nothing else than creating the
+        // RobotContainer here (subsystems, Named Commands, autos and bindings), instead of during the first loop.
+        RobotContainer
 
         // Just silences the annoying joystick unplugged warning
         DriverStation.silenceJoystickConnectionWarning(true)

@@ -10,7 +10,8 @@ after the user says yes. Never push unless explicitly asked.
 
 `AGENTS.md` (imported above) covers the architecture and the utility API. This file covers how to turn a template into a
 new subsystem. Where they disagree, this file wins. In particular, there are no `Dummy<Mechanism>IO` classes anymore: IO
-interface methods have empty / `null` `default` bodies, and Replay uses `object : <Mechanism>IO {}`.
+interface methods have `default` bodies that do nothing, and Replay uses `object : <Mechanism>IO {}`. Methods that return a
+`Runnable` must default to `return () -> {};`, never `null`: Replay also builds the commands, and `null` crashes it at startup.
 
 Paths below are relative to `src/main/java/frc/tecdroid3354/`.
 
@@ -85,7 +86,7 @@ CAN bus. If they must move independently, they are separate subsystems, not foll
 | `Constants`     | `NUMBER_OF_MOTORS` = **total** motors, lead included (feeds the simulation and the moment of inertia)            |
 | `IO`            | The `MotorIO.MotorIOInputs` parameter of `update<Mechanism>Inputs(...)`                                          |
 | `IOTalonFX`     | `OpTalonFX` instance; `updateInputs`; `coast()`; `brake()`; full config; `follow(...)`                           |
-| `IOSim`         | All of the above, plus its `TalonFXSimState`, its `inverseMotorReading`, and its rotor sim-state updates         |
+| `IOSim`         | All of the above, plus its `TalonFXSimState`, its `Orientation`, its `inverseMotorReading`, and its rotor sim-state updates         |
 | `Subsystem`     | `MotorIOInputsAutoLogged`; `update<Mechanism>Inputs` argument; `Logger.processInputs`; `Alert` and its `.set(...)`  |
 
 With 1 motor, also remove the unused `MotorAlignmentValue` imports. With 3+, give each follower its own alignment
@@ -135,8 +136,9 @@ After `follow(...)`, these **throw** on a follower, so call them on the lead onl
 `motorVoltage` drives the physics. The result is written back to **every** motor's sim state, negated for `Opposed`
 followers.
 
-If the lead is `Clockwise_Positive`, copy the `isLeadInverted` handling from `IntakeRollersIOSim` (and make
-`motorDirection` non-private). The Joint and Elevator simulations only support `CounterClockwise_Positive`.
+Simulated motors ignore `InvertedValue`, so `IOSim` sets the `Orientation` of **every** motor's sim state to `simOrientation`,
+which comes from `motorDirection`. Both directions work with it: do not negate voltages or readings for the lead's direction.
+Followers use the same orientation as the lead, even if `Opposed`.
 
 ## 5. Use the wrappers, not generic Phoenix 6
 
@@ -229,7 +231,8 @@ When wiring:
   (`<Mechanism>IOTalonFX()`), `SIM` (`<Mechanism>IOSim()`) and `REPLAY` (`object : <Mechanism>IO {}`). Pass it to
   `Superstructure`.
 - `systems/Superstructure.kt`: add the constructor parameter and a commands section. Add it to `clearAllStallStates()`
-  and, for position subsystems, to `startAllHomingSequences()` / `stopAllHomingSequences()`.
+  and, for position subsystems, to `startAllHomingSequences()` / `stopAllHomingSequences()`. The robot calls the latter when it
+  is disabled, so `stop<Mechanism>HomingSequence()` must keep using `InstantCommandIgnoreDisabled`.
 - Button bindings go through `Superstructure`, never directly to the subsystem.
 
 ## 10. Before you finish

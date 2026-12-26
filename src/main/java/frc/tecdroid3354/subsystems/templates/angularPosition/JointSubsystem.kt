@@ -77,7 +77,7 @@ class JointSubsystem(private val io: JointIO): SubsystemBase(JointConstants.Tele
     }
 
     fun stopJointHomingSequence(): Command {
-        return io.stopJointHoming().InstantCommand(this)
+        return io.stopJointHoming().InstantCommandIgnoreDisabled(this) // Also called when the robot is disabled
     }
 
     fun clearJointStallState(): Command {

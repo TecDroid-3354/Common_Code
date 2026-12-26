@@ -101,7 +101,7 @@ class ElevatorSubsystem(private val io: ElevatorIO): SubsystemBase(ElevatorConst
     }
 
     fun stopElevatorHomingSequence(): Command {
-        return io.stopElevatorHoming().InstantCommand(this)
+        return io.stopElevatorHoming().InstantCommandIgnoreDisabled(this) // Also called when the robot is disabled
     }
 
     fun clearElevatorStallState(): Command {

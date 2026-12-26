@@ -13,10 +13,10 @@ import frc.tecdroid3354.constants.SimConstants
 import frc.tecdroid3354.constants.SubsystemsControlGains
 import frc.tecdroid3354.constants.SubsystemsMotionTargets
 import frc.tecdroid3354.utils.amps
+import frc.tecdroid3354.utils.degrees
 import frc.tecdroid3354.utils.devices.KrakenMotors
 import frc.tecdroid3354.utils.kilogramSquareMeters
 import frc.tecdroid3354.utils.mechanical.Reduction
-import frc.tecdroid3354.utils.rotations
 import frc.tecdroid3354.utils.rotationsPerSecond
 import frc.tecdroid3354.utils.safety.HomingConfig
 import frc.tecdroid3354.utils.safety.HomingDirection
@@ -71,7 +71,7 @@ object JointConstants {
         val followerMotorAlignment: MotorAlignmentValue = MotorAlignmentValue.Aligned
 
         private val neutralMode: NeutralModeValue = NeutralModeValue.Brake
-        private val motorDirection: InvertedValue = InvertedValue.CounterClockwise_Positive
+        val motorDirection: InvertedValue = InvertedValue.CounterClockwise_Positive
 
         private val supplyCurrentLimit: Current = 30.0.amps
         private val statorCurrentLimit: Current = 80.0.amps
@@ -100,8 +100,8 @@ object JointConstants {
 
         val HOMING_CONFIGS: HomingConfig = HomingConfig(
             homingVoltage = 2.0.volts,
-            homingDirection = HomingDirection.FORWARD,
-            homedMotorPosition = 0.0.rotations,
+            homingDirection = HomingDirection.BACKWARD, // Towards the lower hard stop
+            homedMotorPosition = Mechanical.REDUCTION.unapply(20.0.degrees), // Angle of the joint at that stop
             stallCurrent = 40.0.amps,
             stallVelocity = 0.2.rotationsPerSecond,
             debounceTime = 0.5.seconds,

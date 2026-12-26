@@ -8,7 +8,7 @@
 ## 2. The 5-File Subsystem Structure
 Every motion subsystem exists in `src/main/java/frc/tecdroid3354/subsystems/<mechanism>/` using this exact structure:
 1.  **`<Mechanism>Constants.kt`**: (Kotlin `object`) Static hardware IDs, `Reduction`, `Sprocket`, `MeasureLimits`, and default `TalonFXConfiguration`. No logic.
-2.  **`<Mechanism>IO.java`**: (Java Interface) Contains `@AutoLog class <Mechanism>IOInputs` with mutable WPILib `Measure` objects. Defines contract methods and `Dummy<Mechanism>IO` for Replay mode. **MUST BE JAVA**.
+2.  **`<Mechanism>IO.java`**: (Java Interface) Contains `@AutoLog class <Mechanism>IOInputs` with mutable WPILib `Measure` objects. Defines contract methods with do-nothing `default` bodies (`return () -> {};` for `Runnable`s, never `null`), used by Replay mode as `object : <Mechanism>IO {}`. **MUST BE JAVA**.
 3.  **`<Mechanism>IOTalonFX.kt`**: (Kotlin) Real hardware layer. Instantiates `OpTalonFX`. Converts WPILib units to motor requests (e.g., `linearSubsystemPositionDynamicRequest`).
 4.  **`<Mechanism>IOSim.kt`**: (Kotlin) WPILib Physics Sim. Reads `TalonFXSimState` voltage, updates WPILib sim, feeds results back to `TalonFXSimState`.
 5.  **`<Mechanism>Subsystem.kt`**: (Kotlin `SubsystemBase`) Constructor injects `<Mechanism>IO`. Calls `Logger.processInputs()`. Exposes `Runnable` or `Command` factories.

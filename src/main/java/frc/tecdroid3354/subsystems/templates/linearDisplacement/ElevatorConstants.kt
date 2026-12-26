@@ -61,7 +61,7 @@ object ElevatorConstants {
         val followerMotorAlignment: MotorAlignmentValue = MotorAlignmentValue.Aligned
 
         private val neutralMode: NeutralModeValue = NeutralModeValue.Brake
-        private val motorDirection: InvertedValue = InvertedValue.CounterClockwise_Positive
+        val motorDirection: InvertedValue = InvertedValue.CounterClockwise_Positive
 
         private val supplyCurrentLimit: Current = 30.0.amps
         private val statorCurrentLimit: Current = 80.0.amps
@@ -93,8 +93,8 @@ object ElevatorConstants {
 
         val HOMING_CONFIGS: HomingConfig = HomingConfig(
             homingVoltage = 2.0.volts,
-            homingDirection = HomingDirection.FORWARD,
-            homedMotorPosition = 0.0.rotations,
+            homingDirection = HomingDirection.BACKWARD, // Towards the lower hard stop
+            homedMotorPosition = 0.0.rotations, // Fully retracted
             stallCurrent = 40.0.amps,
             stallVelocity = 0.2.rotationsPerSecond,
             debounceTime = 0.5.seconds,

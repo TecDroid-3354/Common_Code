@@ -1,6 +1,8 @@
 package frc.tecdroid3354.subsystems.templates.angularPosition
 
+import com.ctre.phoenix6.signals.InvertedValue
 import com.ctre.phoenix6.signals.MotorAlignmentValue
+import com.ctre.phoenix6.sim.ChassisReference
 import com.ctre.phoenix6.sim.TalonFXSimState
 import edu.wpi.first.math.MathUtil
 import edu.wpi.first.math.system.plant.DCMotor
@@ -59,9 +61,24 @@ class JointIOSim: JointIO {
     private val leadMotorSim        : TalonFXSimState = leadMotorReal.getMotorInstance().simState
     private val followerMotorSim    : TalonFXSimState = followerMotorReal.getMotorInstance().simState
 
+    /**
+     * Simulated motors ignore the [InvertedValue] of the configuration: by default, their voltage and rotor readings are
+     * always counterclockwise positive. Matching their orientation to the configured direction makes a positive output
+     * move the simulated mechanism in its positive direction, exactly as in the real one.
+     */
+    private val simOrientation: ChassisReference = when(JointConstants.PhoenixMotorConfiguration.motorDirection) {
+        InvertedValue.CounterClockwise_Positive -> ChassisReference.CounterClockwise_Positive
+        InvertedValue.Clockwise_Positive -> ChassisReference.Clockwise_Positive
+    }
+
     private val inverseMotorReading: Boolean = when(JointConstants.PhoenixMotorConfiguration.followerMotorAlignment) {
         MotorAlignmentValue.Aligned -> false
         MotorAlignmentValue.Opposed -> true
+    }
+
+    init {
+        leadMotorSim.Orientation = simOrientation
+        followerMotorSim.Orientation = simOrientation
     }
 
     private val jointTargetPosition: MutAngle = Degrees.mutable(0.0)

@@ -72,7 +72,7 @@ public interface JointIO {
      * @see #updateJointManualPosition(Angle)
      * @return A {@link Runnable} setting the subsystem manual target position
      */
-    default Runnable setJointManualPosition() { return null; };
+    default Runnable setJointManualPosition() { return () -> {}; };
 
     /**
      * Sets the subsystem to the given position.
@@ -80,13 +80,13 @@ public interface JointIO {
      * @param jointPosition The desired position in subsystem units
      * @return A {@link Runnable} setting the subsystem to the target position
      */
-    default Runnable setJointPosition(Angle jointPosition) { return null; };
+    default Runnable setJointPosition(Angle jointPosition) { return () -> {}; };
 
     /**
      * Disables the subsystem motors.
      * @return A {@link Runnable} stopping the subsystem
      */
-    default Runnable stopJoint() { return null; };
+    default Runnable stopJoint() { return () -> {}; };
 
     /**
      * <p><b>Not used to store the subsystem</b></p>
@@ -95,31 +95,31 @@ public interface JointIO {
      * is set the hard stop known position. All other control requests are blocked during this process; use the dedicated
      * method to interrupt the homing sequence and get control back at any moment, or wait for the sequence to stop.
      */
-    default Runnable startJointHoming() { return null; }
+    default Runnable startJointHoming() { return () -> {}; }
 
     /**
      * Stops the homing sequence. Normal subsystem control is re-enabled.
      */
-    default Runnable stopJointHoming() { return null; }
+    default Runnable stopJointHoming() { return () -> {}; }
 
     /**
      * If the motors are stalled, they will automatically stop and block any control request. If this was caused by
      * a game piece jam or a mechanism malfunction that got solved mid-match, you need to manually called this method
      * to re-enable motor control. Make sure it has a binding in the controller.
      */
-    default Runnable clearJointStallState() { return null; }
+    default Runnable clearJointStallState() { return () -> {}; }
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to coast for easier manipulation.
      * @return A {@link Runnable} coasting all subsystem motors
      */
-    default Runnable coastJointMotors() { return null; };
+    default Runnable coastJointMotors() { return () -> {}; };
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to brake to avoid unintended movement during match.
      * @return A {@link Runnable} braking all subsystem motors
      */
-    default Runnable brakeJointMotors() { return null; };
+    default Runnable brakeJointMotors() { return () -> {}; };
 
     /**
      * Applies the configuration inside {Mechanism}Constants.PhoenixMotorConfiguration. Follower commands are included.

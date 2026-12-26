@@ -79,9 +79,6 @@ object RobotContainer
     {
         initializeSubsystems() // This method MUST be the first one called, otherwise you'll be accessing null objects
 
-        // Initializes auto chooser after AutoBuilder was configured inside Drive.
-        autoChooser = LoggedDashboardChooser("Auto Choices", AutoBuilder.buildAutoChooser())
-
         superstructure = Superstructure( // Constructs the superstructure with initialized subsystems
             driverController,
             if (RobotConstants.IS_ROBOT_SIM) mapleSimDrive else null,
@@ -92,13 +89,20 @@ object RobotContainer
             vision
         )
 
+        // Must be called after superstructure was initialized, and before ANY auto is built. PathPlanner looks for the
+        // Named Commands while building each auto, so those registered later are ignored.
+        registerNamedCommandsInit()
+
+        // Builds every auto in the deploy folder. AutoBuilder was already configured inside Drive.
+        autoChooser = LoggedDashboardChooser("Auto Choices", AutoBuilder.buildAutoChooser())
+
         configureAutonomousCommands()   // Must be called after autoChooser was initialized
         configureBindings()             // Must be called after superstructure was initialized
 
     }
 
-    /** For PathPlanner Named Commands. Called during [Robot] init */
-    fun registerNamedCommandsInit() {
+    /** For PathPlanner Named Commands. Called inside init, right before the autos are built */
+    private fun registerNamedCommandsInit() {
 
     }
 
@@ -109,7 +113,8 @@ object RobotContainer
 
     /** Configurations that must be applied every time the robot is disabled */
     fun robotDisabledConfig() {
-
+        // Otherwise, an unfinished homing sequence would continue by itself when the robot is enabled again
+        CommandScheduler.getInstance().schedule(superstructure.stopAllHomingSequences())
     }
 
     /** Configurations that must be applied at the start of teleop */
@@ -161,6 +166,16 @@ object RobotContainer
                 { if (IS_RED_ALLIANCE.asBoolean) TargetTranslations.RED_HUB else TargetTranslations.BLUE_HUB }
             ))
             .onFalse(superstructure.setDriveTeleopCommand())
+
+        // D-pad: motor safety. Stalled motors ignore every request until their stall state is cleared.
+        driverController.povLeft()
+            .onTrue(superstructure.clearAllStallStates())
+
+        driverController.povUp()
+            .onTrue(superstructure.startAllHomingSequences())
+
+        driverController.povDown()
+            .onTrue(superstructure.stopAllHomingSequences())
     }
 
     /** Returns the selected command in [autoChooser] */

@@ -2,6 +2,7 @@ package frc.tecdroid3354.subsystems.templates.angularVelocity
 
 import com.ctre.phoenix6.signals.InvertedValue
 import com.ctre.phoenix6.signals.MotorAlignmentValue
+import com.ctre.phoenix6.sim.ChassisReference
 import com.ctre.phoenix6.sim.TalonFXSimState
 import edu.wpi.first.math.MathUtil
 import edu.wpi.first.math.filter.LinearFilter
@@ -45,11 +46,24 @@ class IntakeRollersIOSim : IntakeRollersIO {
     private val leadMotorSim: TalonFXSimState = leadMotorReal.getMotorInstance().simState
     private val followerMotorSim: TalonFXSimState = followerMotorReal.getMotorInstance().simState
 
-    private val isLeadInverted: Boolean = IntakeRollersConstants.PhoenixMotorConfiguration.motorDirection == InvertedValue.Clockwise_Positive
+    /**
+     * Simulated motors ignore the [InvertedValue] of the configuration: by default, their voltage and rotor readings are
+     * always counterclockwise positive. Matching their orientation to the configured direction makes a positive output
+     * move the simulated mechanism in its positive direction, exactly as in the real one.
+     */
+    private val simOrientation: ChassisReference = when(IntakeRollersConstants.PhoenixMotorConfiguration.motorDirection) {
+        InvertedValue.CounterClockwise_Positive -> ChassisReference.CounterClockwise_Positive
+        InvertedValue.Clockwise_Positive -> ChassisReference.Clockwise_Positive
+    }
 
     private val inverseMotorReading: Boolean = when(IntakeRollersConstants.PhoenixMotorConfiguration.followerMotorAlignment) {
         MotorAlignmentValue.Aligned -> false
         MotorAlignmentValue.Opposed -> true
+    }
+
+    init {
+        leadMotorSim.Orientation = simOrientation
+        followerMotorSim.Orientation = simOrientation
     }
 
     /**
@@ -73,19 +87,16 @@ class IntakeRollersIOSim : IntakeRollersIO {
         //
         // START PHYSICS UPDATE
         //
-        val appliedVolts = if (isLeadInverted) -leadMotorSim.motorVoltage else leadMotorSim.motorVoltage
+        val appliedVolts = leadMotorSim.motorVoltage
 
         subsystemSim.setInputVoltage(appliedVolts)
         subsystemSim.update(RobotConstants.LOOP_TIME.seconds)
 
-        val simVelocity: AngularVelocity = if (isLeadInverted) subsystemSim.angularVelocity.unaryMinus() else subsystemSim.angularVelocity
-        val simAcceleration: AngularAcceleration = if (isLeadInverted) subsystemSim.angularAcceleration.unaryMinus() else subsystemSim.angularAcceleration
-
         val motorVelocity: AngularVelocity = leadMotorReal.getAngularSubsystemToMotorVelocity(
-            simVelocity,
+            subsystemSim.angularVelocity,
             IntakeRollersConstants.Mechanical.REDUCTION)
         val motorAcceleration: AngularAcceleration = leadMotorReal.getAngularSubsystemToMotorAcceleration(
-            simAcceleration,
+            subsystemSim.angularAcceleration,
             IntakeRollersConstants.Mechanical.REDUCTION
         )
 
