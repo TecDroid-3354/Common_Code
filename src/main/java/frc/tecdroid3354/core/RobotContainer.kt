@@ -20,11 +20,11 @@ import frc.tecdroid3354.subsystems.templates.angularPosition.JointIO
 import frc.tecdroid3354.subsystems.templates.angularPosition.JointIOSim
 import frc.tecdroid3354.subsystems.templates.angularPosition.JointIOTalonFX
 import frc.tecdroid3354.subsystems.templates.angularPosition.JointSubsystem
-import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelIO
-import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelIOSim
-import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelIOTalonFX
-import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelSubsystem
 import frc.tecdroid3354.subsystems.drive.*
+import frc.tecdroid3354.subsystems.templates.angularVelocity.IntakeRollersIO
+import frc.tecdroid3354.subsystems.templates.angularVelocity.IntakeRollersIOSim
+import frc.tecdroid3354.subsystems.templates.angularVelocity.IntakeRollersIOTalonFX
+import frc.tecdroid3354.subsystems.templates.angularVelocity.IntakeRollersSubsystem
 import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorIO
 import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorIOSim
 import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorIOTalonFX
@@ -67,9 +67,9 @@ object RobotContainer
 
     private lateinit var vision                 : Vision
 
+    private lateinit var intakeRollersSubsystem : IntakeRollersSubsystem
     private lateinit var jointSubsystem         : JointSubsystem
     private lateinit var elevatorSubsystem      : ElevatorSubsystem
-    private lateinit var flywheelSubsystem      : FlywheelSubsystem
 
     lateinit var robotVisualizer                : RobotVisualizer
 
@@ -83,8 +83,11 @@ object RobotContainer
 
         superstructure = Superstructure( // Constructs the superstructure with initialized subsystems
             driverController,
-            mapleSimDrive, drive,
-            jointSubsystem, elevatorSubsystem, flywheelSubsystem,
+            if (RobotConstants.IS_ROBOT_SIM) mapleSimDrive else null,
+            drive,
+            jointSubsystem,
+            elevatorSubsystem,
+            intakeRollersSubsystem,
             vision
         )
 
@@ -136,7 +139,7 @@ object RobotContainer
      * Configures the commands for [driverController]. Every subsystem interaction is done through [superstructure].
      */
     private fun configureBindings() {
-        if (RobotConstants.ROBOT_MODE == RobotMode.SIM) {
+        if (RobotConstants.IS_ROBOT_SIM) {
             Trigger{ (BoundaryLimits.BLUE_TOWER_BOUNDARY.contains(mapleSimDrive.simulatedDriveTrainPose.translation)
                     || BoundaryLimits.RED_TOWER_BOUNDARY.contains(mapleSimDrive.simulatedDriveTrainPose.translation))
                     && DriverStation.isTeleop() }
@@ -169,7 +172,7 @@ object RobotContainer
 
     /** Resets simulation odometry and field */
     fun resetSimulation() {
-        if (RobotConstants.ROBOT_MODE != RobotMode.SIM) return
+        if (RobotConstants.IS_ROBOT_SIM.not()) return
 
         superstructure.resetOdometryPose(Pose2d(3.0, 3.0, Rotation2d()))
         simField.resetFieldForAuto()
@@ -177,7 +180,7 @@ object RobotContainer
 
     /** Updates [simField] and [mapleSimDrive], taking [physicsBumpSim] into account. Poses logged with [Logger] */
     fun updateSimulation() {
-        if (RobotConstants.ROBOT_MODE != RobotMode.SIM) return
+        if (RobotConstants.IS_ROBOT_SIM.not()) return
         simField.simulationPeriodic() // Must be called first
 
         // Physics update accounting for bump (must call after maple sim updates)
@@ -221,14 +224,14 @@ object RobotContainer
                 )
                 vision = Vision(
                     drive,
-                    VisionIOLimelight(VisionConstants.leftCameraName, drive::getRotation),
-                    VisionIOLimelight(VisionConstants.rightCameraName, drive::getRotation),
-                    VisionIOLimelight(VisionConstants.backCameraName, drive::getRotation),
+                    VisionIOLimelight(VisionConstants.leftCameraName, drive::getRotation, VisionConstants.robotToLeftCamera),
+                    VisionIOLimelight(VisionConstants.rightCameraName, drive::getRotation, VisionConstants.robotToRightCamera),
+                    VisionIOLimelight(VisionConstants.backCameraName, drive::getRotation, VisionConstants.robotToBackCamera),
                 )
 
                 jointSubsystem = JointSubsystem(JointIOTalonFX())
                 elevatorSubsystem = ElevatorSubsystem(ElevatorIOTalonFX())
-                flywheelSubsystem = FlywheelSubsystem(FlywheelIOTalonFX())
+                intakeRollersSubsystem = IntakeRollersSubsystem(IntakeRollersIOTalonFX())
             }
 
             RobotMode.SIM -> {
@@ -258,7 +261,7 @@ object RobotContainer
 
                 jointSubsystem = JointSubsystem(JointIOSim())
                 elevatorSubsystem = ElevatorSubsystem(ElevatorIOSim())
-                flywheelSubsystem = FlywheelSubsystem(FlywheelIOSim())
+                intakeRollersSubsystem = IntakeRollersSubsystem(IntakeRollersIOSim())
             }
 
             RobotMode.REPLAY -> {
@@ -272,7 +275,7 @@ object RobotContainer
 
                 jointSubsystem = JointSubsystem(object : JointIO {})
                 elevatorSubsystem = ElevatorSubsystem(object : ElevatorIO {})
-                flywheelSubsystem = FlywheelSubsystem(object : FlywheelIO {})
+                intakeRollersSubsystem = IntakeRollersSubsystem(object : IntakeRollersIO {})
             }
         }
 

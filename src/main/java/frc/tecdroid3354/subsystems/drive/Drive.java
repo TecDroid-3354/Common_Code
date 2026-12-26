@@ -15,7 +15,6 @@ package frc.tecdroid3354.subsystems.drive;
 
 import static edu.wpi.first.units.Units.*;
 
-import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.config.ModuleConfig;
@@ -42,10 +41,7 @@ import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
-import frc.tecdroid3354.constants.RobotConstants;
-import frc.tecdroid3354.constants.RobotMode;
-import frc.tecdroid3354.constants.RobotPhysics;
-import frc.tecdroid3354.constants.SubsystemsControlGains;
+import frc.tecdroid3354.constants.*;
 import frc.tecdroid3354.generated.SwerveTunerConstants;
 import frc.tecdroid3354.subsystems.vision.Vision;
 import frc.tecdroid3354.utils.LocalADStarAK;
@@ -61,7 +57,7 @@ import org.littletonrobotics.junction.Logger;
 public class Drive extends SubsystemBase implements Vision.VisionConsumer {
     // TunerConstants doesn't include these constants, so they are declared locally
     static final double ODOMETRY_FREQUENCY =
-            new CANBus(SwerveTunerConstants.DrivetrainConstants.CANBusName).isNetworkFD() ? 250.0 : 100.0;
+            CanBuses.INSTANCE.getCANIVORE_CANBUS().isNetworkFD() ? 250.0 : 100.0;
     public static final double DRIVE_BASE_RADIUS = Math.max(
             Math.max(
                     Math.hypot(SwerveTunerConstants.FrontLeft.LocationX, SwerveTunerConstants.FrontLeft.LocationY),
@@ -226,7 +222,9 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
         // Update gyro alert
         gyroDisconnectedAlert.set(!gyroInputs.connected && RobotConstants.INSTANCE.getROBOT_MODE() != RobotMode.SIM);
 
-        // Update Motor Control Gains
+        // Update Control Gains
+        SubsystemsControlGains.INSTANCE.getCHASSIS_TELEOP_HEADING_CONTROLLER().update(); // hashCode checked inside.
+
         if (SubsystemsControlGains.INSTANCE.getDRIVE_MOTOR_PRIMARY_GAINS().hadTunableUpdated()) {
             updateDriveMotorControlGains();
         }

@@ -29,6 +29,7 @@ import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import frc.tecdroid3354.constants.RobotConstants;
+import frc.tecdroid3354.constants.SubsystemsControlGains;
 import frc.tecdroid3354.subsystems.drive.Drive;
 import org.littletonrobotics.junction.Logger;
 
@@ -46,10 +47,6 @@ import static java.lang.Math.atan2;
 
 public class DriveCommands {
     private static final double DEADBAND = 0.1;
-    private static final double ANGLE_KP = 5.0;
-    private static final double ANGLE_KD = 0.4;
-    private static final double ANGLE_MAX_VELOCITY = 8.0;
-    private static final double ANGLE_MAX_ACCELERATION = 20.0;
     private static final double FF_START_DELAY = 2.0; // Secs
     private static final double FF_RAMP_RATE = 0.1; // Volts/Sec
     private static final double WHEEL_RADIUS_MAX_VELOCITY = 0.25; // Rad/Sec
@@ -124,9 +121,11 @@ public class DriveCommands {
     /** Creates a vector from robot to target and returns the projection of the velocity vector onto the distance unit vector
      * <p>  - Positive result = Driving towards the target </p>
      * <p>  - Negative result = Driving away from target </p>
+     * @param velocityName Used for visual representation under Vector_Velocities/Radial/{@code velocityName}
      * */
     public static LinearVelocity getRobotRadialVelocity(ChassisSpeeds fieldRelativeSpeeds,
-                                                        Pose2d robotPose, Translation2d fieldToTarget) {
+                                                        Pose2d robotPose, Translation2d fieldToTarget,
+                                                        String velocityName) {
         Translation2d robotToTargetVector = fieldToTarget.minus(robotPose.getTranslation());
         double robotToTargetDistance = robotToTargetVector.getNorm();
 
@@ -141,7 +140,7 @@ public class DriveCommands {
         Translation2d radialVectorEnd = robotPose.getTranslation().plus(radialUnitVector.times(radialVectorNorm));
 
         // Allows arrow-like visualization in AdvantageScope
-        Logger.recordOutput("Vector_Speeds/Radial", new Translation3d(robotPose.getX(), robotPose.getY(), 0.5),
+        Logger.recordOutput("Vector_Velocities/Radial/" + velocityName, new Translation3d(robotPose.getX(), robotPose.getY(), 0.5),
                 new Translation3d(radialVectorEnd.getX(), radialVectorEnd.getY(), 0.5));
 
         return MetersPerSecond.of(radialVectorNorm);
@@ -150,10 +149,12 @@ public class DriveCommands {
     /** Rotates the robot -> target vector 90deg CCW and returns the projection of the velocity vector onto the tangential unit vector
      * <p>  - Positive result = Orbiting the target Counter-Clockwise </p>
      * <p>  - Negative result = Orbiting the target Clockwise </p>
+     * @param velocityName Used for visual representation under Vector_Velocities/Tangential/{@code velocityName}
      * */
     public static LinearVelocity getRobotTangentialVelocity(ChassisSpeeds fieldRelativeSpeeds,
-                                                            Pose2d robotPose, Translation2d fieldToTarget) {
-        Translation2d robotToTargetVector = fieldToTarget.minus(robotPose.getTranslation());
+                                                            Pose2d originPose, Translation2d fieldToTarget,
+                                                            String velocityName) {
+        Translation2d robotToTargetVector = fieldToTarget.minus(originPose.getTranslation());
         double robotToTargetDistance = robotToTargetVector.getNorm();
 
         // You're over the target, this would cause a division by zero
@@ -166,10 +167,10 @@ public class DriveCommands {
         Translation2d velocityVector = new Translation2d(fieldRelativeSpeeds.vxMetersPerSecond, fieldRelativeSpeeds.vyMetersPerSecond);
         double tangentialVectorNorm = velocityVector.dot(tangentialUnitVector);
 
-        Translation2d tangentialVectorEnd = robotPose.getTranslation().plus(tangentialUnitVector.times(tangentialVectorNorm));
+        Translation2d tangentialVectorEnd = originPose.getTranslation().plus(tangentialUnitVector.times(tangentialVectorNorm));
 
         // Allows arrow-like visualization in AdvantageScope
-        Logger.recordOutput("Vector_Speeds/Tangential", new Translation3d(robotPose.getX(), robotPose.getY(), 0.5),
+        Logger.recordOutput("Vector_Velocities/Tangential/" + velocityName, new Translation3d(originPose.getX(), originPose.getY(), 0.5),
                 new Translation3d(tangentialVectorEnd.getX(), tangentialVectorEnd.getY(), 0.5));
 
         return MetersPerSecond.of(tangentialVectorNorm);
@@ -214,11 +215,8 @@ public class DriveCommands {
      */
     public static Command joystickDriveAtAngle(
             Drive drive, DoubleSupplier xSupplier, DoubleSupplier ySupplier, Supplier<Rotation2d> rotationSupplier) {
-
-        // Create PID controller
-        ProfiledPIDController angleController = new ProfiledPIDController(
-                ANGLE_KP, 0.0, ANGLE_KD, new TrapezoidProfile.Constraints(ANGLE_MAX_VELOCITY, ANGLE_MAX_ACCELERATION));
-        angleController.enableContinuousInput(-Math.PI, Math.PI);
+        // Configure the PID continuous input at start
+        SubsystemsControlGains.INSTANCE.getCHASSIS_TELEOP_HEADING_CONTROLLER().enableContinuousInput(-Math.PI, Math.PI);
 
         // Construct command
         return Commands.run(
@@ -228,7 +226,7 @@ public class DriveCommands {
                                     getLinearVelocityFromJoysticks(xSupplier.getAsDouble(), ySupplier.getAsDouble());
 
                             // Calculate angular speed
-                            double omega = angleController.calculate(
+                            double omega = SubsystemsControlGains.INSTANCE.getCHASSIS_TELEOP_HEADING_CONTROLLER().calculate(
                                     drive.getRotation().getRadians(),
                                     rotationSupplier.get().getRadians());
 
@@ -248,7 +246,7 @@ public class DriveCommands {
                         drive)
 
                 // Reset PID controller when command starts
-                .beforeStarting(() -> angleController.reset(drive.getRotation().getRadians()));
+                .beforeStarting(() -> SubsystemsControlGains.INSTANCE.getCHASSIS_TELEOP_HEADING_CONTROLLER().reset());
     }
 
     // --------------- ---------------- -------- --------------- //

@@ -5,7 +5,8 @@ import com.ctre.phoenix6.sim.TalonFXSimState
 import edu.wpi.first.math.MathUtil
 import edu.wpi.first.math.system.plant.DCMotor
 import edu.wpi.first.math.system.plant.LinearSystemId
-import edu.wpi.first.units.Units.Meters
+import edu.wpi.first.math.util.Units
+import edu.wpi.first.units.Units.Inches
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.AngularVelocity
 import edu.wpi.first.units.measure.Distance
@@ -17,15 +18,13 @@ import frc.tecdroid3354.constants.SubsystemsControlRequests
 import frc.tecdroid3354.constants.SubsystemsMotionTargets
 import frc.tecdroid3354.constants.SubsystemsMovementLimits
 import frc.tecdroid3354.constants.SubsystemsPresetTargets
-import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorConstants.Mechanical
 import frc.tecdroid3354.utils.interfaces.MotorIO
 import frc.tecdroid3354.utils.devices.OpTalonFX
+import frc.tecdroid3354.utils.inches
 import frc.tecdroid3354.utils.kilograms
 import frc.tecdroid3354.utils.meters
 import frc.tecdroid3354.utils.metersPerSecond
 import frc.tecdroid3354.utils.seconds
-import org.littletonrobotics.junction.Logger
-import java.util.Optional
 
 /**
  * Simulation layer for the [ElevatorSubsystem]. You will notice that all control methods are **EXACTLY**
@@ -42,10 +41,12 @@ import java.util.Optional
 class ElevatorIOSim: ElevatorIO {
     private val subsystemSim: ElevatorSim = ElevatorSim( // WPILIB Physics Simulation
         LinearSystemId.createElevatorSystem(
-            DCMotor.getKrakenX60Foc(Mechanical.NUMBER_OF_MOTORS), Mechanical.MASS.kilograms,
-            Mechanical.SPROCKET.radius.meters, Mechanical.REDUCTION.getRatio()
+            DCMotor.getKrakenX60Foc(ElevatorConstants.Mechanical.NUMBER_OF_MOTORS),
+            ElevatorConstants.Mechanical.MASS.kilograms,
+            ElevatorConstants.Mechanical.SPROCKET.radius.meters,
+            ElevatorConstants.Mechanical.REDUCTION.getRatio()
         ),
-        DCMotor.getKrakenX60Foc(Mechanical.NUMBER_OF_MOTORS),
+        DCMotor.getKrakenX60Foc(ElevatorConstants.Mechanical.NUMBER_OF_MOTORS),
         (SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS.minimum as Distance).meters,
         (SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS.maximum as Distance).meters,
         true,
@@ -59,12 +60,20 @@ class ElevatorIOSim: ElevatorIO {
     //      This will not interfere with the hardware layer, since this class is only called during simulation,
     //      which should be used while connected to the robot.
     //
-    private val leadMotorReal: OpTalonFX =
-        OpTalonFX(ElevatorConstants.Identification.LEAD_MOTOR_ID, ElevatorConstants.Identification.ELEVATOR_CANBUS_NAME,
-            ElevatorConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY)
-    private val followerMotorReal: OpTalonFX =
-        OpTalonFX(ElevatorConstants.Identification.FOLLOWER_MOTOR_ID, ElevatorConstants.Identification.ELEVATOR_CANBUS_NAME,
-            ElevatorConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY)
+    private val leadMotorReal: OpTalonFX =OpTalonFX(
+        id = ElevatorConstants.Identification.LEAD_MOTOR_ID,
+        canBus = ElevatorConstants.Identification.ELEVATOR_CANBUS,
+        useHigherFrequency = ElevatorConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY,
+        stallConfig = ElevatorConstants.Safety.STALL_CONFIGS,
+        homingConfig = ElevatorConstants.Safety.HOMING_CONFIGS
+    )
+    private val followerMotorReal: OpTalonFX = OpTalonFX(
+        id = ElevatorConstants.Identification.FOLLOWER_MOTOR_ID,
+        canBus = ElevatorConstants.Identification.ELEVATOR_CANBUS,
+        useHigherFrequency = ElevatorConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY,
+        stallConfig = ElevatorConstants.Safety.STALL_CONFIGS,
+        homingConfig = ElevatorConstants.Safety.HOMING_CONFIGS
+    )
 
     // It is important that the Sim Motors come directly from real motors
     private val leadMotorSim: TalonFXSimState = leadMotorReal.getMotorInstance().simState
@@ -75,11 +84,15 @@ class ElevatorIOSim: ElevatorIO {
         MotorAlignmentValue.Opposed -> true
     }
 
-    private val elevatorTargetDisplacement      : MutDistance = Meters.mutable(0.0)
-    private val elevatorManualTargetDisplacement: MutDistance = Meters.mutable(0.0)
+    private val elevatorTargetDisplacement      : MutDistance = Inches.mutable(0.0)
+    private val elevatorManualTargetDisplacement: MutDistance = Inches.mutable(0.0)
 
     override fun updateElevatorInputs(inputs: ElevatorIO.ElevatorIOInputs,
                                       leadMotorInputs: MotorIO.MotorIOInputs, followerMotorInputs: MotorIO.MotorIOInputs) {
+        // Make sure you update motor inputs before doing anything with them. This ensures fresh data.
+        leadMotorReal.updateInputs(leadMotorInputs)
+        followerMotorReal.updateInputs(followerMotorInputs)
+
         //
         // START OF PHYSICS UPDATE
         //
@@ -92,13 +105,13 @@ class ElevatorIOSim: ElevatorIO {
         // Real motors are only accessed for their auxiliary mechanism -> motor units here
         val motorPosition: Angle = leadMotorReal.getLinearSubsystemToMotorPosition(
             subsystemSim.positionMeters.meters,
-            Mechanical.REDUCTION,
-            Mechanical.SPROCKET
+            ElevatorConstants.Mechanical.REDUCTION,
+            ElevatorConstants.Mechanical.SPROCKET
         )
         val motorVelocity: AngularVelocity = leadMotorReal.getLinearSubsystemToMotorVelocity(
             subsystemSim.velocityMetersPerSecond.metersPerSecond,
-            Mechanical.REDUCTION,
-            Mechanical.SPROCKET
+            ElevatorConstants.Mechanical.REDUCTION,
+            ElevatorConstants.Mechanical.SPROCKET
         )
 
         leadMotorSim.setRawRotorPosition(motorPosition)
@@ -111,12 +124,9 @@ class ElevatorIOSim: ElevatorIO {
         // END OF PHYSICS UPDATE
         //
 
-        inputs.elevatorDisplacement.mut_replace(subsystemSim.positionMeters.meters)
-        inputs.elevatorTargetDisplacement.mut_replace(elevatorTargetDisplacement)
-        inputs.elevatorManualTargetDisplacement.mut_replace(elevatorManualTargetDisplacement)
-
-        leadMotorReal.updateInputs(leadMotorInputs)
-        followerMotorReal.updateInputs(followerMotorInputs)
+        inputs.elevatorDisplacementInches = Units.metersToInches(subsystemSim.positionMeters)
+        inputs.elevatorTargetDisplacementInches = elevatorTargetDisplacement.inches
+        inputs.elevatorManualTargetDisplacementInches = elevatorManualTargetDisplacement.inches
     }
 
     override fun updateElevatorManualDisplacement(newElevatorManualDisplacement: Distance) {
@@ -126,22 +136,18 @@ class ElevatorIOSim: ElevatorIO {
     override fun updateElevatorMotorsControlGains(slot: Int) {
         // Make sure the selected slot is either 0, 1, or 2
         val validatedSlot = MathUtil.clamp(slot, 0, 2)
-        // Clone the initial config
-        val newMotorsConfig = ElevatorConstants.PhoenixMotorConfiguration.initialMotorsConfiguration.clone()
 
-        when (validatedSlot) { // Update the corresponding Slot Configs
-            0 -> { // Note that only primary gains are declared, hence is the only one in use for all slots
-                newMotorsConfig.Slot0 = SubsystemsControlGains.ELEVATOR_MOTOR_PRIMARY_GAINS.updatePhoenixSlot0Configs()
+        when (validatedSlot) { // Update the corresponding Slot Configs. No secondary / tertiary gains declared
+            0 -> {
+                leadMotorReal.applySlot0Configs(SubsystemsControlGains.ELEVATOR_MOTOR_PRIMARY_GAINS.updatePhoenixSlot0Configs())
             }
             1 -> {
-                newMotorsConfig.Slot1 = SubsystemsControlGains.ELEVATOR_MOTOR_PRIMARY_GAINS.updatePhoenixSlot1Configs()
+                leadMotorReal.applySlot1Configs(SubsystemsControlGains.ELEVATOR_MOTOR_PRIMARY_GAINS.updatePhoenixSlot1Configs())
             }
-            else -> { // Can assume else {} branch to be 2, since we're using the validatedSlot
-                newMotorsConfig.Slot2 = SubsystemsControlGains.ELEVATOR_MOTOR_PRIMARY_GAINS.updatePhoenixSlot2Configs()
+            else -> { // Can assume else {} branch to be 2, but defaults to primary since tertiary are not declared.
+                leadMotorReal.applySlot2Configs(SubsystemsControlGains.ELEVATOR_MOTOR_PRIMARY_GAINS.updatePhoenixSlot2Configs())
             }
         }
-
-        leadMotorReal.applySlotConfigs(newMotorsConfig.Slot0, newMotorsConfig.Slot1, newMotorsConfig.Slot2)
     }
 
     override fun setElevatorManualTargetDisplacement(): Runnable {
@@ -152,8 +158,8 @@ class ElevatorIOSim: ElevatorIO {
                 controlType = SubsystemsControlRequests.ELEVATOR_CONTROL_TYPE,
                 subsystemDisplacement = elevatorManualTargetDisplacement,
                 limits = SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS,
-                sprocket = Mechanical.SPROCKET,
-                reduction = Mechanical.REDUCTION,
+                sprocket = ElevatorConstants.Mechanical.SPROCKET,
+                reduction = ElevatorConstants.Mechanical.REDUCTION,
                 // Note how the SECONDARY motion targets are used when using manual target displacement
                 newSubsystemMotionTargets = SubsystemsMotionTargets.ELEVATOR_SECONDARY_MOTION_TARGETS
             )
@@ -168,8 +174,8 @@ class ElevatorIOSim: ElevatorIO {
                 controlType = SubsystemsControlRequests.ELEVATOR_CONTROL_TYPE,
                 subsystemDisplacement = elevatorTargetDisplacement,
                 limits = SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS,
-                sprocket = Mechanical.SPROCKET,
-                reduction = Mechanical.REDUCTION,
+                sprocket = ElevatorConstants.Mechanical.SPROCKET,
+                reduction = ElevatorConstants.Mechanical.REDUCTION,
                 newSubsystemMotionTargets = SubsystemsMotionTargets.ELEVATOR_PRIMARY_MOTION_TARGETS
             )
         }
@@ -177,6 +183,18 @@ class ElevatorIOSim: ElevatorIO {
 
     override fun stopElevator(): Runnable {
         return { leadMotorReal.stopMotor() }
+    }
+
+    override fun startElevatorHoming(): Runnable {
+        return { leadMotorReal.startHoming() }
+    }
+
+    override fun stopElevatorHoming(): Runnable {
+        return { leadMotorReal.stopHoming() }
+    }
+
+    override fun clearElevatorStallState(): Runnable {
+        return { leadMotorReal.clearStallState() }
     }
 
     override fun coastElevatorMotors(): Runnable {
@@ -201,6 +219,4 @@ class ElevatorIOSim: ElevatorIO {
             leadMotorReal.getMotorInstance(),
             ElevatorConstants.PhoenixMotorConfiguration.followerMotorAlignment)
     }
-
-
 }

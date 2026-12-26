@@ -16,11 +16,9 @@ package frc.tecdroid3354.subsystems.vision;
 import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
+import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.util.Units;
-import edu.wpi.first.networktables.DoubleArrayPublisher;
-import edu.wpi.first.networktables.DoubleArraySubscriber;
-import edu.wpi.first.networktables.DoubleSubscriber;
-import edu.wpi.first.networktables.NetworkTableInstance;
+import edu.wpi.first.networktables.*;
 import edu.wpi.first.wpilibj.RobotController;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -29,14 +27,19 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /** IO implementation for real Limelight hardware. */
-public class VisionIOLimelight implements VisionIO {
+public class   VisionIOLimelight implements VisionIO {
     private final Supplier<Rotation2d> rotationSupplier;
     private final DoubleArrayPublisher orientationPublisher;
+    private final DoubleArrayPublisher cameraPosePublisher;
+    private final DoublePublisher throttlePublisher;
 
     private final DoubleSubscriber latencySubscriber;
     private final DoubleSubscriber txSubscriber;
     private final DoubleSubscriber tySubscriber;
+    private final DoubleSubscriber tvSubscriber;
     private final DoubleSubscriber tidSubscriber;
+
+    private final DoubleArraySubscriber botPoseTargetSpaceSubscriber;
     private final DoubleArraySubscriber targetPoseSubscriber;
     private final DoubleArraySubscriber megatag1Subscriber;
     private final DoubleArraySubscriber megatag2Subscriber;
@@ -46,28 +49,52 @@ public class VisionIOLimelight implements VisionIO {
      *
      * @param name The configured name of the Limelight.
      * @param rotationSupplier Supplier for the current estimated rotation, used for MegaTag 2.
+     * @param robotToCamera The 3D position of the camera relative to the robot.
      */
-    public VisionIOLimelight(String name, Supplier<Rotation2d> rotationSupplier) {
+    public VisionIOLimelight(String name, Supplier<Rotation2d> rotationSupplier, Transform3d robotToCamera) {
         var table = NetworkTableInstance.getDefault().getTable(name);
         this.rotationSupplier = rotationSupplier;
-        orientationPublisher =
-                table.getDoubleArrayTopic("robot_orientation_set").publish();
+        orientationPublisher = table.getDoubleArrayTopic("robot_orientation_set").publish();
+
+        // Publisher to override Web UI camera pose
+        cameraPosePublisher = table.getDoubleArrayTopic("camerapose_robotspace_set").publish();
+
+        // Publisher for throttle configuration
+        throttlePublisher = table.getDoubleTopic("throttle_set").publish();
+
         latencySubscriber = table.getDoubleTopic("tl").subscribe(0.0);
         txSubscriber = table.getDoubleTopic("tx").subscribe(0.0);
         tySubscriber = table.getDoubleTopic("ty").subscribe(0.0);
+        tvSubscriber = table.getDoubleTopic("tv").subscribe(0.0);
         tidSubscriber = table.getDoubleTopic("tid").subscribe(-1.0);
 
+        // Robot 3D pose in the primary target's coordinate space [X, Y, Z, Roll, Pitch, Yaw]
+        botPoseTargetSpaceSubscriber =
+                table.getDoubleArrayTopic("botpose_targetspace").subscribe(new double[] {});
         // Target pose in camera space for distance calculation
         targetPoseSubscriber = table.getDoubleArrayTopic("targetpose_cameraspace").subscribe(new double[] {});
 
         megatag1Subscriber = table.getDoubleArrayTopic("botpose_wpiblue").subscribe(new double[] {});
         megatag2Subscriber = table.getDoubleArrayTopic("botpose_orb_wpiblue").subscribe(new double[] {});
+
+        // Push the code-defined transform to the Limelight once on initialization
+        // Limelight expects [X, Y, Z, Roll, Pitch, Yaw] in meters and degrees
+        cameraPosePublisher.accept(new double[] {
+                robotToCamera.getX(),
+                robotToCamera.getY(),
+                robotToCamera.getZ(),
+                Units.radiansToDegrees(robotToCamera.getRotation().getX()),
+                Units.radiansToDegrees(robotToCamera.getRotation().getY()),
+                Units.radiansToDegrees(robotToCamera.getRotation().getZ())
+        });
     }
 
     @Override
     public void updateInputs(VisionIOInputs inputs) {
         // Update connection status based on whether an update has been seen in the last 250ms
         inputs.connected = ((RobotController.getFPGATime() - latencySubscriber.getLastChange()) / 1000) < 250;
+
+        boolean hasTarget = tvSubscriber.get() >= 1.0;
 
         // Calculate distance to primary target
         double[] targetPose = targetPoseSubscriber.get();
@@ -77,12 +104,20 @@ public class VisionIOLimelight implements VisionIO {
             distanceMeters = Math.sqrt(Math.pow(targetPose[0], 2) + Math.pow(targetPose[1], 2) + Math.pow(targetPose[2], 2));
         }
 
+        // Parse robot 3D pose in target space
+        double[] rawBotPoseTargetSpace = botPoseTargetSpaceSubscriber.get();
+        Pose3d botPoseTargetSpace = new Pose3d();
+        if (hasTarget && rawBotPoseTargetSpace != null && rawBotPoseTargetSpace.length >= 6) {
+            botPoseTargetSpace = parsePose(rawBotPoseTargetSpace);
+        }
+
         // Update target observation
         inputs.latestTargetObservation = new TargetObservation(
                 Rotation2d.fromDegrees(txSubscriber.get()),
                 Rotation2d.fromDegrees(tySubscriber.get()),
                 distanceMeters,
-                (int) tidSubscriber.get());
+                hasTarget ? (int) tidSubscriber.get() : -1,
+                botPoseTargetSpace);
 
         // Update orientation for MegaTag 2
         orientationPublisher.accept(new double[] {rotationSupplier.get().getDegrees(), 0.0, 0.0, 0.0, 0.0, 0.0});
@@ -91,30 +126,32 @@ public class VisionIOLimelight implements VisionIO {
         // Read new pose observations from NetworkTables
         Set<Integer> tagIds = new HashSet<>();
         List<PoseObservation> poseObservations = new LinkedList<>();
-        for (var rawSample : megatag1Subscriber.readQueue()) {
-            if (rawSample.value.length == 0) continue;
-            for (int i = 11; i < rawSample.value.length; i += 7) {
-                tagIds.add((int) rawSample.value[i]);
-            }
-            poseObservations.add(new PoseObservation(
-                    // Timestamp, based on server timestamp of publish and latency
-                    rawSample.timestamp * 1.0e-6 - rawSample.value[6] * 1.0e-3,
-
-                    // 3D pose estimate
-                    parsePose(rawSample.value),
-
-                    // Ambiguity, using only the first tag because ambiguity isn't applicable for multitag
-                    rawSample.value.length >= 18 ? rawSample.value[17] : 0.0,
-
-                    // Tag count
-                    (int) rawSample.value[7],
-
-                    // Average tag distance
-                    rawSample.value[9],
-
-                    // Observation type
-                    PoseObservationType.MEGATAG_1));
-        }
+        // This loop reads only MegaTag 1. Since MegaTag 2 is used, it is not recommended to mix them.
+//        for (var rawSample : megatag1Subscriber.readQueue()) {
+//            if (rawSample.value.length == 0) continue;
+//            for (int i = 11; i < rawSample.value.length; i += 7) {
+//                tagIds.add((int) rawSample.value[i]);
+//            }
+//            poseObservations.add(new PoseObservation(
+//                    // Timestamp, based on server timestamp of publish and latency
+//                    rawSample.timestamp * 1.0e-6 - rawSample.value[6] * 1.0e-3,
+//
+//                    // 3D pose estimate
+//                    parsePose(rawSample.value),
+//
+//                    // Ambiguity, using only the first tag because ambiguity isn't applicable for multitag
+//                    rawSample.value.length >= 18 ? rawSample.value[17] : 0.0,
+//
+//                    // Tag count
+//                    (int) rawSample.value[7],
+//
+//                    // Average tag distance
+//                    rawSample.value[9],
+//
+//                    // Observation type
+//                    PoseObservationType.MEGATAG_1));
+//        }
+        // This loop reads only MegaTag 2, which is our primary vision solver for limelight.
         for (var rawSample : megatag2Subscriber.readQueue()) {
             if (rawSample.value.length == 0) continue;
             for (int i = 11; i < rawSample.value.length; i += 7) {
@@ -152,6 +189,12 @@ public class VisionIOLimelight implements VisionIO {
         for (int id : tagIds) {
             inputs.tagIds[i++] = id;
         }
+    }
+
+    @Override
+    public void setThrottle(boolean enabled) {
+        // Limelight handles boolean configurations typically as 1 (enabled) or 0 (disabled)
+        throttlePublisher.set(enabled ? 100 : 0);
     }
 
     /** Parses the 3D pose from a Limelight botpose array. */

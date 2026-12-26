@@ -37,6 +37,7 @@ import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
+import frc.tecdroid3354.constants.CanBuses;
 import frc.tecdroid3354.constants.SubsystemsControlGains;
 import frc.tecdroid3354.generated.SwerveTunerConstants;
 
@@ -51,7 +52,7 @@ import java.util.Queue;
 public class ModuleIOTalonFX implements ModuleIO {
     private final SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> constants;
 
-    private final CANBus canBus = new CANBus(SwerveTunerConstants.DrivetrainConstants.CANBusName);
+    private final CANBus canBus = CanBuses.INSTANCE.getCANIVORE_CANBUS();
 
     // Hardware objects
     private final TalonFX driveTalon;

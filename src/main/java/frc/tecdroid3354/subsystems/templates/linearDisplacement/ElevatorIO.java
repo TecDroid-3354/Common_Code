@@ -7,7 +7,7 @@ import org.littletonrobotics.junction.AutoLog;
 import static edu.wpi.first.units.Units.*;
 
 /**
- * I/O (Input/Output) interface intended for any {@link Distance} driven subsystem, i.e. an Elevator.
+ * I/O (Input/Output) interface intended for any {@link Distance} driven subsystem.
  * <p>
  * Any changes to this or any template present in the repository must be discussed with the area Lead(s) and Captain.
  * </p>
@@ -38,9 +38,9 @@ public interface ElevatorIO {
     @AutoLog
     class ElevatorIOInputs {
         /** Elevator wise fields */
-        public MutDistance elevatorDisplacement = Meters.mutable(0.0);          // Actual Displacement
-        public MutDistance elevatorTargetDisplacement = Meters.mutable(0.0);    // Setpoint / Target
-        public MutDistance elevatorManualTargetDisplacement = Meters.mutable(0.0); // Manually set live
+        public double elevatorDisplacementInches = 0.0;          // Actual Displacement
+        public double elevatorTargetDisplacementInches = 0.0;    // Setpoint / Target
+        public double elevatorManualTargetDisplacementInches = 0.0; // Manually set live
     }
 
     /**
@@ -83,6 +83,27 @@ public interface ElevatorIO {
      * Stops the Elevator motors. Intended for SysId, or an abrupt manual stop.
      */
     default Runnable stopElevator() { return null; };
+
+    /**
+     * <p><b>Not used to store the subsystem</b></p>
+     *
+     * Starts a homing sequence where the subsystem meets one of its hard stop limits. Once the motors stall, their position
+     * is set the hard stop known position. All other control requests are blocked during this process; use the dedicated
+     * method to interrupt the homing sequence and get control back at any moment, or wait for the sequence to stop.
+     */
+    default Runnable startElevatorHoming() { return null; }
+
+    /**
+     * Stops the homing sequence. Normal subsystem control is re-enabled.
+     */
+    default Runnable stopElevatorHoming() { return null; }
+
+    /**
+     * If the motors are stalled, they will automatically stop and block any control request. If this was caused by
+     * a game piece jam or a mechanism malfunction that got solved mid-match, you need to manually called this method
+     * to re-enable motor control. Make sure it has a binding in the controller.
+     */
+    default Runnable clearElevatorStallState() { return null; }
 
     /**
      * Merely changes the Neutral / Idle mode of the motors to coast for easier manipulation.

@@ -8,18 +8,24 @@ import frc.tecdroid3354.constants.SubsystemsControlGains
 import frc.tecdroid3354.constants.SubsystemsControlRequests
 import frc.tecdroid3354.constants.SubsystemsMotionTargets
 import frc.tecdroid3354.constants.SubsystemsMovementLimits
+import frc.tecdroid3354.utils.degrees
 import frc.tecdroid3354.utils.interfaces.MotorIO
 import frc.tecdroid3354.utils.devices.OpTalonFX
-import java.util.Optional
 
 class JointIOTalonFX: JointIO {
     private val leadMotorController: OpTalonFX = OpTalonFX(
-        JointConstants.Identification.LEAD_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME,
-        JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY
+        id = JointConstants.Identification.LEAD_MOTOR_ID,
+        canBus = JointConstants.Identification.JOINT_CANBUS,
+        useHigherFrequency = JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY,
+        stallConfig = JointConstants.Safety.STALL_CONFIGS,
+        homingConfig = JointConstants.Safety.HOMING_CONFIGS
     )
     private val followerMotorController: OpTalonFX = OpTalonFX(
-        JointConstants.Identification.FOLLOWER_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME,
-        JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY
+        id = JointConstants.Identification.FOLLOWER_MOTOR_ID,
+        canBus = JointConstants.Identification.JOINT_CANBUS,
+        useHigherFrequency = JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY,
+        stallConfig = JointConstants.Safety.STALL_CONFIGS,
+        homingConfig = JointConstants.Safety.HOMING_CONFIGS
     )
 
     private val jointTargetPosition: MutAngle = Degrees.mutable(0.0)
@@ -27,14 +33,14 @@ class JointIOTalonFX: JointIO {
 
     override fun updateJointInputs(inputs: JointIO.JointIOInputs,
                                    leadMotorInputs: MotorIO.MotorIOInputs, followerMotorInputs: MotorIO.MotorIOInputs) {
-        inputs.jointActualPosition.mut_replace(leadMotorController.getMotorToAngularSubsystemPosition(
-            JointConstants.Mechanical.REDUCTION
-        ))
-        inputs.jointTargetPosition.mut_replace(jointTargetPosition)
-        inputs.jointManualTargetPosition.mut_replace(jointManualTargetPosition)
-
+        // Make sure you update motor inputs before doing anything with them. This ensures fresh data.
         leadMotorController.updateInputs(leadMotorInputs)
         followerMotorController.updateInputs(followerMotorInputs)
+
+        inputs.jointActualPositionDegrees = leadMotorController.getMotorToAngularSubsystemPosition(
+            JointConstants.Mechanical.REDUCTION).degrees
+        inputs.jointTargetPositionDegrees = jointTargetPosition.degrees
+        inputs.jointManualTargetPositionDegrees = jointManualTargetPosition.degrees
     }
 
     override fun updateJointManualPosition(newJointPosition: Angle) {
@@ -42,23 +48,20 @@ class JointIOTalonFX: JointIO {
     }
 
     override fun updateJointMotorsControlGains(slot: Int) {
-        val validatedSlot = MathUtil.clamp(slot, 0, 2) // Make sure the selected slot is either 0, 1, or 2
-        // Clone the initial config
-        val newMotorsConfig = JointConstants.PhoenixMotorConfiguration.initialMotorsConfiguration.clone()
+        // Make sure the selected slot is either 0, 1, or 2
+        val validatedSlot = MathUtil.clamp(slot, 0, 2)
 
-        when (validatedSlot) { // Update the corresponding Slot Configs
+        when (validatedSlot) { // Update the corresponding Slot Configs. No secondary / tertiary gains declared
             0 -> {
-                newMotorsConfig.Slot0 = SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot0Configs()
+                leadMotorController.applySlot0Configs(SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot0Configs())
             }
-            1 -> { // Secondary not declared
-                newMotorsConfig.Slot1 = SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot1Configs()
+            1 -> {
+                leadMotorController.applySlot1Configs(SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot1Configs())
             }
             else -> { // Can assume else {} branch to be 2, but defaults to primary since tertiary are not declared.
-                newMotorsConfig.Slot2 = SubsystemsControlGains.FLYWHEEL_MOTOR_PRIMARY_GAINS.updatePhoenixSlot2Configs()
+                leadMotorController.applySlot2Configs(SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot2Configs())
             }
         }
-
-        leadMotorController.applySlotConfigs(newMotorsConfig.Slot0, newMotorsConfig.Slot1, newMotorsConfig.Slot2)
     }
 
     override fun setJointManualPosition(): Runnable {
@@ -91,6 +94,18 @@ class JointIOTalonFX: JointIO {
 
     override fun stopJoint(): Runnable {
         return { leadMotorController.stopMotor() }
+    }
+
+    override fun startJointHoming(): Runnable {
+        return { leadMotorController.startHoming() }
+    }
+
+    override fun stopJointHoming(): Runnable {
+        return { leadMotorController.stopHoming() }
+    }
+
+    override fun clearJointStallState(): Runnable {
+        return { leadMotorController.clearStallState() }
     }
 
     override fun coastJointMotors(): Runnable {

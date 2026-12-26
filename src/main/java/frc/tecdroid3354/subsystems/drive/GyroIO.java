@@ -24,7 +24,19 @@ public interface GyroIO {
         public double yawVelocityRadPerSec = 0.0;
         public double[] odometryYawTimestamps = new double[] {};
         public Rotation2d[] odometryYawPositions = new Rotation2d[] {};
+
+        public Rotation2d pitchPosition = new Rotation2d();
+        public double pitchVelocityRadPerSec = 0.0;
+        public double[] odometryPitchTimestamps = new double[] {};
+        public Rotation2d[] odometryPitchPositions = new Rotation2d[] {};
+
+        public Rotation2d rollPosition = new Rotation2d();
+        public double rollVelocityRadPerSec = 0.0;
+        public double[] odometryRollTimestamps = new double[] {};
+        public Rotation2d[] odometryRollPositions = new Rotation2d[] {};
     }
 
+    /** Be aware that only Pigeon implementations will update pitch and roll, as it has a gyro but really is a 9-DOF IMU.
+     * Gyros by themselves cannot measure pitch and roll accurately. */
     public default void updateInputs(GyroIOInputs inputs) {}
 }

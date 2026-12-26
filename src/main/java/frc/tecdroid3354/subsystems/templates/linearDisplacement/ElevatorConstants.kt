@@ -1,11 +1,6 @@
 package frc.tecdroid3354.subsystems.templates.linearDisplacement
 
-import com.ctre.phoenix6.configs.CurrentLimitsConfigs
-import com.ctre.phoenix6.configs.MotionMagicConfigs
-import com.ctre.phoenix6.configs.MotorOutputConfigs
-import com.ctre.phoenix6.configs.Slot0Configs
-import com.ctre.phoenix6.configs.Slot1Configs
-import com.ctre.phoenix6.configs.Slot2Configs
+import com.ctre.phoenix6.CANBus
 import com.ctre.phoenix6.configs.TalonFXConfiguration
 import com.ctre.phoenix6.signals.InvertedValue
 import com.ctre.phoenix6.signals.MotorAlignmentValue
@@ -22,7 +17,13 @@ import frc.tecdroid3354.utils.amps
 import frc.tecdroid3354.utils.devices.KrakenMotors
 import frc.tecdroid3354.utils.inches
 import frc.tecdroid3354.utils.kilograms
-import java.util.Optional
+import frc.tecdroid3354.utils.rotations
+import frc.tecdroid3354.utils.rotationsPerSecond
+import frc.tecdroid3354.utils.safety.HomingConfig
+import frc.tecdroid3354.utils.safety.HomingDirection
+import frc.tecdroid3354.utils.safety.StallConfig
+import frc.tecdroid3354.utils.seconds
+import frc.tecdroid3354.utils.volts
 
 /**
  * Intended to contain ALL values that will not change without manual manipulation.
@@ -33,7 +34,7 @@ object ElevatorConstants {
      * All constants for hardware identification
      */
     object Identification {
-        const val ELEVATOR_CANBUS_NAME: String = CanBuses.CANIVORE_CANBUS
+        val ELEVATOR_CANBUS: CANBus = CanBuses.CANIVORE_CANBUS
         const val LEAD_MOTOR_ID = 30
         const val FOLLOWER_MOTOR_ID = 31
     }
@@ -66,22 +67,37 @@ object ElevatorConstants {
         private val statorCurrentLimit: Current = 80.0.amps
 
         val initialMotorsConfiguration: TalonFXConfiguration = KrakenMotors.createTalonFXConfiguration(
-            Optional.of<MotorOutputConfigs>(
-                KrakenMotors.configureMotorOutputs(neutralMode, motorDirection)
-            ),
-            Optional.of<CurrentLimitsConfigs>(
-                KrakenMotors.configureCurrentLimits(supplyCurrentLimit, statorCurrentLimit)
-            ),
-            // NOTE: Since only primary gains are declared, all slot configs share it.
+            motorOutputs = KrakenMotors.configureMotorOutputs(neutralMode, motorDirection),
+            currentLimits = KrakenMotors.configureCurrentLimits(supplyCurrentLimit, statorCurrentLimit),
+            // NOTE: Only primary gains are used in this subsystem.
             // Motion is altered through MotionTargets in this example, which uses the same SlotConfigs
             // but with different cruise velocity, acceleration and jerk.
-            Optional.of<Slot0Configs>(SubsystemsControlGains.ELEVATOR_MOTOR_PRIMARY_GAINS.updatePhoenixSlot0Configs()),
-            Optional.of<Slot1Configs>(SubsystemsControlGains.ELEVATOR_MOTOR_PRIMARY_GAINS.updatePhoenixSlot1Configs()),
-            Optional.of<Slot2Configs>(SubsystemsControlGains.ELEVATOR_MOTOR_PRIMARY_GAINS.updatePhoenixSlot2Configs()),
-            Optional.of<MotionMagicConfigs>(
-                KrakenMotors.configureLinearMotionMagic(
+            slot0 = SubsystemsControlGains.ELEVATOR_MOTOR_PRIMARY_GAINS.updatePhoenixSlot0Configs(),
+            motionMagic =  KrakenMotors.configureLinearMotionMagic(
                     SubsystemsMotionTargets.ELEVATOR_PRIMARY_MOTION_TARGETS, // May be changed through dynamic requests
-                    Mechanical.REDUCTION, Mechanical.SPROCKET))
+                    Mechanical.REDUCTION, Mechanical.SPROCKET)
+        )
+    }
+
+    /**
+     * Stores the [StallConfig] and [HomingConfig], if applicable, for the subsystem motors. This defines whether
+     * stalling will be tracked and prevented, and how it will be treated. It also defines the homing constraints.
+     */
+    object Safety {
+        val STALL_CONFIGS: StallConfig = StallConfig(
+            enabled = true,
+            stallCurrent = 40.0.amps,
+            stallVelocity = 0.2.rotationsPerSecond,
+            debounceTime = 0.5.seconds,
+        )
+
+        val HOMING_CONFIGS: HomingConfig = HomingConfig(
+            homingVoltage = 2.0.volts,
+            homingDirection = HomingDirection.FORWARD,
+            homedMotorPosition = 0.0.rotations,
+            stallCurrent = 40.0.amps,
+            stallVelocity = 0.2.rotationsPerSecond,
+            debounceTime = 0.5.seconds,
         )
     }
 
@@ -93,11 +109,11 @@ object ElevatorConstants {
         const val LEAD_MOTOR_INPUTS_TAB                 : String = "${SUBSYSTEM_TAB}/Lead Motor"
         const val FOLLOWER_MOTOR_INPUTS_TAB             : String = "${SUBSYSTEM_TAB}/Follower Motor"
         const val SUBSYSTEM_PRIMARY_GAINS               : String = "$SUBSYSTEM_TAB Primary Gains"
-        const val LEAD_MOTOR_CONNECTION_ALERT_TAB       : String =
-            "${RobotTelemetry.CONNECTION_ALERTS_TAB}/${Identification.ELEVATOR_CANBUS_NAME}" +
+        val LEAD_MOTOR_CONNECTION_ALERT_TAB       : String =
+            "${RobotTelemetry.CONNECTION_ALERTS_TAB}/${Identification.ELEVATOR_CANBUS.name}" +
                     "/${SUBSYSTEM_TAB} Motor id=${Identification.LEAD_MOTOR_ID}"
-        const val FOLLOWER_MOTOR_CONNECTION_ALERT_TAB   : String =
-            "${RobotTelemetry.CONNECTION_ALERTS_TAB}/${Identification.ELEVATOR_CANBUS_NAME}" +
+        val FOLLOWER_MOTOR_CONNECTION_ALERT_TAB   : String =
+            "${RobotTelemetry.CONNECTION_ALERTS_TAB}/${Identification.ELEVATOR_CANBUS.name}" +
                     "/${SUBSYSTEM_TAB} Motor id=${Identification.FOLLOWER_MOTOR_ID}"
 
         const val SUBSYSTEM_VISUALIZATION_2D_TAB        : String =

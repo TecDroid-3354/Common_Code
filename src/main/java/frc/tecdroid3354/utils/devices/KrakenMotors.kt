@@ -19,7 +19,6 @@ import frc.tecdroid3354.utils.controlProfiles.AngularMotionTargets
 import frc.tecdroid3354.utils.controlProfiles.ControlGains
 import frc.tecdroid3354.utils.controlProfiles.LinearMotionTargets
 import frc.tecdroid3354.utils.mechanical.Reduction
-import java.util.Optional
 
 /**
  * Class meant to provide an easier, more concise way to configure [TalonFX] motor controllers within the project.
@@ -51,53 +50,54 @@ object KrakenMotors {
      * [InvertedValue] = CounterClockwise Positive.
      * [CurrentLimitsConfigs] = Supply current limit enabled with 40 amps, stator current limit disabled.
      * @param id The ID for the motor controller.
-     * @param canBusName The canBus that the motor is in.
+     * @param canBus The canBus that the motor is in.
      * @return A [TalonFX] motor controller with the configuration described above. Sticky faults are cleared.
      */
-    fun createDefaultTalon(id: Int, canBusName: String): TalonFX {
-        val talon = TalonFX(id, CANBus(canBusName))
+    fun createDefaultTalon(id: Int, canBus: CANBus): TalonFX {
+        val talon = TalonFX(id, canBus)
         talon.clearStickyFaults()
         talon.configurator.apply(defaultConfig)
         return talon
     }
 
     /**
-     * Creates a custom [TalonFXConfiguration]. Note that you can type [Optional.empty] for any configuration, causing
+     * Creates a custom [TalonFXConfiguration]. Note that you can leave [null] for any configuration, causing
      * it to stay with the project's default config in said configuration, if applicable.
-     * @param motorOutputs The desired [MotorOutputConfigs]. Note that you can use [configureMotorOutputs].
-     * @param currentLimits The desired [CurrentLimitsConfigs]. Note that you can use [configureCurrentLimits].
-     * @param slot0 The desired [Slot0Configs]. Note that you can use [configureSlot0].
-     * @param motionMagic The desired [MotionMagicConfigs]. Note that you can use [configureAngularMotionMagic] or [configureLinearMotionMagic]
+     * To avoid confusion, please use named arguments.
+     * @param motorOutputs The desired [MotorOutputConfigs]. Please use [configureMotorOutputs].
+     * @param currentLimits The desired [CurrentLimitsConfigs]. Please use [configureCurrentLimits].
+     * @param slot0 The desired [Slot0Configs]. Please use [configureSlot0].
+     * @param motionMagic The desired [MotionMagicConfigs]. Please use [configureAngularMotionMagic] or [configureLinearMotionMagic]
      * @return A [TalonFXConfiguration] with the desired configurations.
      */
-    fun createTalonFXConfiguration(motorOutputs: Optional<MotorOutputConfigs>, currentLimits: Optional<CurrentLimitsConfigs>,
-                                   slot0: Optional<Slot0Configs>, slot1: Optional<Slot1Configs>, slot2: Optional<Slot2Configs>,
-                                   motionMagic: Optional<MotionMagicConfigs>)
+    fun createTalonFXConfiguration(motorOutputs: MotorOutputConfigs? = null, currentLimits: CurrentLimitsConfigs? = null,
+                                   slot0: Slot0Configs? = null, slot1: Slot1Configs? = null, slot2: Slot2Configs? = null,
+                                   motionMagic: MotionMagicConfigs? = null)
             : TalonFXConfiguration {
         val talonConfig = TalonFXConfiguration()
 
-        if (motorOutputs.isPresent) {
-            talonConfig.MotorOutput = motorOutputs.get()
+        if (motorOutputs != null) {
+            talonConfig.MotorOutput = motorOutputs
         } else { talonConfig.MotorOutput = defaultConfig.MotorOutput }
 
-        if (currentLimits.isPresent) {
-            talonConfig.CurrentLimits = currentLimits.get()
+        if (currentLimits != null) {
+            talonConfig.CurrentLimits = currentLimits
         } else { talonConfig.CurrentLimits = defaultConfig.CurrentLimits }
 
-        if (slot0.isPresent) {
-            talonConfig.Slot0 = slot0.get()
+        if (slot0 != null) {
+            talonConfig.Slot0 = slot0
         } else { talonConfig.Slot0 = defaultConfig.Slot0 }
 
-        if (slot1.isPresent) {
-            talonConfig.Slot1 = slot1.get()
+        if (slot1 != null) {
+            talonConfig.Slot1 = slot1
         } else { talonConfig.Slot1 = defaultConfig.Slot1 }
 
-        if (slot2.isPresent) {
-            talonConfig.Slot2 = slot2.get()
+        if (slot2 != null) {
+            talonConfig.Slot2 = slot2
         } else { talonConfig.Slot2 = defaultConfig.Slot2 }
 
-        if (motionMagic.isPresent) {
-            talonConfig.MotionMagic = motionMagic.get()
+        if (motionMagic != null) {
+            talonConfig.MotionMagic = motionMagic
         } else { talonConfig.MotionMagic = defaultConfig.MotionMagic }
 
         return talonConfig

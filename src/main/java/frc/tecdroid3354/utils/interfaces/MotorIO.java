@@ -1,31 +1,41 @@
 package frc.tecdroid3354.utils.interfaces;
 
-import edu.wpi.first.units.measure.*;
 import org.littletonrobotics.junction.AutoLog;
-
-import static edu.wpi.first.units.Units.*;
 
 public interface MotorIO {
 
     /**
-     * For motors to have their own inputs object, allowing subsystem input objects to focus in subsystem-wise inputs.
-     * Note that you will need to process this inputs separately inside your subsystem periodic() method.
+     * <p>For motors to have their own inputs object, allowing subsystem input objects to focus in subsystem-wise inputs.
+     * Note that you will need to process this inputs separately inside your subsystem periodic() method.</p>
+     *
+     * <p>All closedLoop* inputs do not specify a unit because the motor controller (TalonFX / TalonFXS, check for others),
+     * automatically adjust the units based off the motor active request - see base units in the order of
+     * closedLoopReference, closedLoopReferenceSlope, closedLoopError:</p>
+     *
+     * <p>  - Position Request: Rotations, RPS, Rotations</p>
+     * <p>  - Velocity Request: RPS, RPS^2, RPS</p>
      */
     @AutoLog
     class MotorIOInputs {
         public boolean isConnected = false;
 
-        public MutAngle closedLoopReference = Degrees.mutable(0.0);
-        public MutAngularVelocity closedLoopReferenceSlope = DegreesPerSecond.mutable(0.0);
+        public boolean isStalled = false;
+        public boolean isHoming = false;
 
-        public MutAngle currentPosition = Degrees.mutable(0.0);
-        public MutAngularVelocity currentVelocity = DegreesPerSecond.mutable(0.0);
-        public MutAngularAcceleration currentAcceleration = DegreesPerSecondPerSecond.mutable(0.0);
+        public double currentPositionRot = 0.0;
+        public double currentVelocityRps = 0.0;
+        public double currentAccelerationRpsSqr = 0.0;
 
-        public MutTemperature currentTemperature = Celsius.mutable(0.0);
-        public MutVoltage outputVoltage = Volts.mutable(0.0);
-        public MutCurrent supplyCurrent = Amps.mutable(0.0);
-        public MutCurrent torqueCurrent = Amps.mutable(0.0);
+        public double currentTemperatureCelsius = 0.0;
+        public double outputVoltage = 0.0;
+        public double supplyCurrent = 0.0;
+        public double torqueCurrent = 0.0;
+
+        public double closedLoopReference = 0.0;
+        public double closedLoopReferenceSlope = 0.0;
+        public double closedLoopError = 0.0;
+
+        public double dutyCycle = 0.0;
     }
 
     default void updateInputs(MotorIOInputs inputs) {}

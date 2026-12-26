@@ -53,19 +53,33 @@ public class VisionIOPhotonVision implements VisionIO {
                 var bestTarget = result.getBestTarget();
                 double distance = 0.0;
                 int targetId = bestTarget.fiducialId;
+                Pose3d botPoseTargetSpace = new Pose3d();
 
-                // If it's an AprilTag pipeline, calculate Euclidean distance
+                // If it's an AprilTag pipeline, calculate Euclidean distance and robot pose in target space
                 if (targetId != -1) {
-                    distance = bestTarget.getBestCameraToTarget().getTranslation().getNorm();
+                    Transform3d cameraToTarget = bestTarget.getBestCameraToTarget();
+                    distance = cameraToTarget.getTranslation().getNorm();
+
+                    // Compute robot pose in WPILib Target Space (+X out, +Y right, +Z up)
+                    Transform3d targetToRobot = cameraToTarget.inverse().plus(robotToCamera.inverse());
+
+                    // Remap translation to match Limelight's botpose_targetspace (+X right, +Y down, +Z out)
+                    botPoseTargetSpace = new Pose3d(
+                            targetToRobot.getY(),
+                            -targetToRobot.getZ(),
+                            targetToRobot.getX(),
+                            targetToRobot.getRotation());
                 }
 
                 inputs.latestTargetObservation = new TargetObservation(
-                        Rotation2d.fromDegrees(result.getBestTarget().getYaw()),
-                        Rotation2d.fromDegrees(result.getBestTarget().getPitch()),
+                        Rotation2d.fromDegrees(bestTarget.getYaw()),
+                        Rotation2d.fromDegrees(bestTarget.getPitch()),
                         distance,
-                        targetId);
+                        targetId,
+                        botPoseTargetSpace);
             } else {
-                inputs.latestTargetObservation = new TargetObservation(new Rotation2d(), new Rotation2d(), 0.0, -1);
+                inputs.latestTargetObservation =
+                        new TargetObservation(new Rotation2d(), new Rotation2d(), 0.0, -1, new Pose3d());
             }
 
             // Add pose observation
@@ -136,5 +150,11 @@ public class VisionIOPhotonVision implements VisionIO {
         for (int id : tagIds) {
             inputs.tagIds[i++] = id;
         }
+    }
+
+    @Override
+    public void setThrottle(boolean enabled) {
+        // Do nothing. PhotonVision does not support code-level thermal throttling.
+        // This feature is currently Limelight-exclusive.
     }
 }

@@ -3,7 +3,50 @@
  "version":2,
  "type":"Swerve",
  "variables":{
-  "expressions":{},
+  "expressions":{
+   "Max_Angular_Velocity":{
+    "dimension":"AngVel",
+    "var":{
+     "exp":"400 deg / s",
+     "val":6.981317007977318
+    }
+   },
+   "Max_Velocity":{
+    "dimension":"LinVel",
+    "var":{
+     "exp":"5 m / s",
+     "val":5.0
+    }
+   },
+   "Test_Initial_X":{
+    "dimension":"Length",
+    "var":{
+     "exp":"0 m",
+     "val":0.0
+    }
+   },
+   "Test_Initial_Y":{
+    "dimension":"Length",
+    "var":{
+     "exp":"0 m",
+     "val":0.0
+    }
+   },
+   "Test_Max_Angular_Velocity":{
+    "dimension":"AngVel",
+    "var":{
+     "exp":"400 deg / s",
+     "val":6.981317007977318
+    }
+   },
+   "Test_Max_Velocity":{
+    "dimension":"LinVel",
+    "var":{
+     "exp":"5 m / s",
+     "val":5.0
+    }
+   }
+  },
   "poses":{}
  },
  "config":{

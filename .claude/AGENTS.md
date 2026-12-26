@@ -49,3 +49,10 @@ Convert `Runnable` objects directly into WPILib Commands using extension functio
 *   **Init:** `val gains = TunableControlGains("Elevator", kP, kI, kD, kS, kV, kA, kG)` *(Note: kF is intentionally excluded).*
 *   **Check Updates:** `if (gains.hadTunableUpdated()) { ... }`
 *   **Apply to Phoenix 6:** `motorConfig.Slot0 = gains.updatePhoenixSlot0Configs()` (Also supports Slot1, Slot2).
+
+### E. Velocity Filtering (WPILib `LinearFilter`)
+Angular velocity subsystems filter the **logged subsystem velocity** (`<mechanism>ActualVelocityRpm`) with a single-pole low-pass filter. It lives only in the hardware layers (`IOTalonFX` and `IOSim`) and does not affect motor control.
+*   **Constant:** `<Mechanism>Constants.Filtering.VELOCITY_TIME_CONSTANT` (default `0.02.seconds`). Higher is smoother but slower to show real changes.
+*   **Init:** `val velocityFilter = LinearFilter.singlePoleIIR(VELOCITY_TIME_CONSTANT.seconds, RobotConstants.LOOP_TIME.seconds)`
+*   **Usage:** `velocityFilter.calculate(velocityRpm)`, exactly **once per loop**, inside `update<Mechanism>Inputs`. One filter instance per measurement.
+*   *Note: Do not filter `MotorIOInputs`; they keep the raw velocity for comparison. Do not use Phoenix's `VelocityFilterTimeConstant` for this, since it also affects motor control.*

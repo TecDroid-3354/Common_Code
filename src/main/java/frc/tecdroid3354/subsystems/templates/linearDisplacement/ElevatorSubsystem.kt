@@ -7,12 +7,14 @@ import edu.wpi.first.wpilibj2.command.InstantCommand
 import edu.wpi.first.wpilibj2.command.SubsystemBase
 import frc.tecdroid3354.constants.SubsystemsControlGains
 import frc.tecdroid3354.constants.SubsystemsPresetTargets
-import frc.tecdroid3354.constants.SubsystemsTunableTargets
-import frc.tecdroid3354.subsystems.templates.linearDisplacement.ElevatorIOInputsAutoLogged
+import frc.tecdroid3354.constants.SubsystemsTunableValues
+import frc.tecdroid3354.utils.InstantCommand
 import frc.tecdroid3354.utils.InstantCommandIgnoreDisabled
+import frc.tecdroid3354.utils.RunCommand
 import frc.tecdroid3354.utils.inches
 import frc.tecdroid3354.utils.interfaces.MotorIOInputsAutoLogged
 import org.littletonrobotics.junction.Logger
+import java.util.function.Supplier
 
 /**
  * Intended to act as a bridge between the I/O layer and the rest of the program.
@@ -62,13 +64,13 @@ class ElevatorSubsystem(private val io: ElevatorIO): SubsystemBase(ElevatorConst
             io.updateElevatorMotorsControlGains(0) // Updates slot0 because is the primary set
         }
 
-        if (SubsystemsTunableTargets.ELEVATOR_MANUAL_TARGET_INCHES.hasChanged(hashCode())) {
-            io.updateElevatorManualDisplacement(SubsystemsTunableTargets.ELEVATOR_MANUAL_TARGET_INCHES.get().inches)
+        if (SubsystemsTunableValues.ELEVATOR_MANUAL_TARGET_INCHES.hasChanged(hashCode())) {
+            io.updateElevatorManualDisplacement(SubsystemsTunableValues.ELEVATOR_MANUAL_TARGET_INCHES.get().inches)
         }
     }
 
-    fun setElevatorManualTargetDisplacement(): Runnable {
-        return io.setElevatorManualTargetDisplacement()
+    fun setElevatorManualTargetDisplacement(): Command {
+        return io.setElevatorManualTargetDisplacement().InstantCommand(this)
     }
 
     /**
@@ -76,19 +78,35 @@ class ElevatorSubsystem(private val io: ElevatorIO): SubsystemBase(ElevatorConst
      * passes the result to the [io] layer to command the motors.
      * @param targetDisplacement The desired target displacement of the [ElevatorSubsystem] (NOT the motors).
      */
-    fun setElevatorTargetDisplacement(targetDisplacement: Distance): Runnable {
-        return io.setElevatorTargetDisplacement(targetDisplacement);
+    fun setElevatorTargetDisplacement(targetDisplacement: Supplier<Distance>): Command {
+        return Runnable { io.setElevatorTargetDisplacement(targetDisplacement.get()).run() }.RunCommand(this)
     }
 
-    fun setElevatorIdleDisplacement(): Runnable {
-        return io.setElevatorTargetDisplacement(SubsystemsPresetTargets.ELEVATOR_IDLE_DISPLACEMENT)
+    fun setElevatorIdleDisplacement(): Command {
+        return io.setElevatorTargetDisplacement(SubsystemsPresetTargets.ELEVATOR_IDLE_DISPLACEMENT).InstantCommand(this)
     }
 
-    fun setElevatorHomeDisplacement(): Runnable {
-        return io.setElevatorTargetDisplacement(SubsystemsPresetTargets.ELEVATOR_HOME_DISPLACEMENT)
+    fun setElevatorHomeDisplacement(): Command {
+        return io.setElevatorTargetDisplacement(SubsystemsPresetTargets.ELEVATOR_HOME_DISPLACEMENT).InstantCommand(this)
     }
 
-    fun getElevatorDisplacement(): Distance = inputs.elevatorDisplacement
+    fun getElevatorDisplacement(): Distance = inputs.elevatorDisplacementInches.inches
+
+    fun stopElevator(): Command {
+        return io.stopElevator().InstantCommandIgnoreDisabled(this)
+    }
+
+    fun startElevatorHomingSequence(): Command {
+        return io.startElevatorHoming().InstantCommand(this)
+    }
+
+    fun stopElevatorHomingSequence(): Command {
+        return io.stopElevatorHoming().InstantCommand(this)
+    }
+
+    fun clearElevatorStallState(): Command {
+        return io.clearElevatorStallState().InstantCommandIgnoreDisabled(this)
+    }
 
     /**
      * Fabricates an [InstantCommand] switching the Neutral / Idle mode of the motors to coast through the I/O layer.

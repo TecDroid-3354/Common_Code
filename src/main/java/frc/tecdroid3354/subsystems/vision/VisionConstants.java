@@ -35,9 +35,9 @@ public class VisionConstants {
 
     // Declaration follows the same order as other arrays: Camera 0, Camera 1, Camera 2 ...
     public static CameraRole[] cameraRoles = new CameraRole[] {
-        CameraRole.APRILTAGS,
-        CameraRole.APRILTAGS,
-        CameraRole.APRILTAGS
+            CameraRole.APRILTAGS,
+            CameraRole.APRILTAGS,
+            CameraRole.APRILTAGS
     };
 
     // Robot to camera transforms
@@ -47,17 +47,17 @@ public class VisionConstants {
     // x: LL Forward
     // y: LL Right
     // z: LL Up
-    public static Transform3d robotToLeftCamera = new Transform3d(-0.041275, -0.322263, 0.157163,
-            new Rotation3d(Math.toRadians(0.0), Math.toRadians(17.0), Math.toRadians(90.0)));
+    public static Transform3d robotToLeftCamera = new Transform3d(0.0349, -0.3019, 0.4866,
+            new Rotation3d(Math.toRadians(180.0), Math.toRadians(5.0), Math.toRadians(90.0)));
 
-    public static Transform3d robotToRightCamera = new Transform3d(-0.041275, 0.322263, 0.157163,
-            new Rotation3d(Math.toRadians(0.0), Math.toRadians(17.0), -Math.toRadians(90.0)));
+    public static Transform3d robotToRightCamera = new Transform3d(0.0349, 0.3019, 0.4866,
+            new Rotation3d(Math.toRadians(180.0), Math.toRadians(5.0), -Math.toRadians(90.0)));
 
-    public static Transform3d robotToBackCamera = new Transform3d(-0.3175, 0.0, 0.4572,
+    public static Transform3d robotToBackCamera = new Transform3d(-0.3088, 0.0, 0.4540,
             new Rotation3d(Math.toRadians(0.0), Math.toRadians(20.0), Math.toRadians(180.0)));
 
     // Basic filtering thresholds
-    public static double maxAmbiguity = 0.18;
+    public static double maxAmbiguity = 0.2;
     public static double maxZError = 0.75;
 
     // Standard deviation baselines, for 1 meter distance and 1 tag
@@ -70,7 +70,7 @@ public class VisionConstants {
     public static double[] cameraStdDevFactors = new double[] {
             1.0, // Camera 0
             1.0, // Camera 1
-            0.7, // Camera 2
+            0.8, // Camera 2
     };
 
     // Multipliers to apply for MegaTag 2 observations

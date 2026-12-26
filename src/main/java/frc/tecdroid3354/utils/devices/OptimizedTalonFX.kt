@@ -1,5 +1,7 @@
 package frc.tecdroid3354.utils.devices
 
+import com.ctre.phoenix6.BaseStatusSignal
+import com.ctre.phoenix6.CANBus
 import frc.tecdroid3354.utils.PhoenixUtil.*
 
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs
@@ -19,6 +21,7 @@ import com.ctre.phoenix6.controls.VoltageOut
 import com.ctre.phoenix6.hardware.TalonFX
 import com.ctre.phoenix6.signals.MotorAlignmentValue
 import com.ctre.phoenix6.signals.NeutralModeValue
+import edu.wpi.first.math.filter.Debouncer
 import edu.wpi.first.units.AngleUnit
 import edu.wpi.first.units.AngularAccelerationUnit
 import edu.wpi.first.units.AngularVelocityUnit
@@ -27,36 +30,38 @@ import edu.wpi.first.units.LinearVelocityUnit
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.AngularAcceleration
 import edu.wpi.first.units.measure.AngularVelocity
-import edu.wpi.first.units.measure.Current
 import edu.wpi.first.units.measure.Distance
 import edu.wpi.first.units.measure.Frequency
 import edu.wpi.first.units.measure.LinearVelocity
-import edu.wpi.first.units.measure.Temperature
 import edu.wpi.first.units.measure.Time
 import edu.wpi.first.units.measure.Velocity
 import edu.wpi.first.units.measure.Voltage
+import frc.tecdroid3354.constants.CanBuses
 import frc.tecdroid3354.constants.RobotConstants
-import frc.tecdroid3354.constants.RobotMode
 import frc.tecdroid3354.utils.Sprocket
+import frc.tecdroid3354.utils.amps
 import frc.tecdroid3354.utils.controlProfiles.AngularMotionTargets
 import frc.tecdroid3354.utils.controlProfiles.LinearMotionTargets
 import frc.tecdroid3354.utils.interfaces.MotorIO
 import frc.tecdroid3354.utils.hertz
 import frc.tecdroid3354.utils.mechanical.Reduction
-import frc.tecdroid3354.utils.rotations
 import frc.tecdroid3354.utils.rotationsPerSecond
+import frc.tecdroid3354.utils.safety.HomingConfig
 import frc.tecdroid3354.utils.safety.MeasureLimits
+import frc.tecdroid3354.utils.safety.StallConfig
 import frc.tecdroid3354.utils.seconds
+import frc.tecdroid3354.utils.volts
+import kotlin.math.abs
 
 /**
  * Contains all MotionMagic Request Types used in the team for position control.
  */
-enum class OpPositionControlRequests {
-    POSITION_VOLTAGE,               // Unlicensed
-    POSITION_TORQUE,                // Licensed
-    POSITION_EXPO_TORQUE,           // Licensed
-    POSITION_DYNAMIC_TORQUE,        // Licensed
-    POSITION_DYNAMIC_EXPO_TORQUE,   // Licensed
+enum class OpPositionControlRequests(val isDynamic: Boolean) {
+    POSITION_VOLTAGE(false),               // Unlicensed
+    POSITION_TORQUE(false),                // Licensed
+    POSITION_EXPO_TORQUE(false),           // Licensed
+    POSITION_DYNAMIC_TORQUE(true),         // Licensed
+    POSITION_DYNAMIC_EXPO_TORQUE(true),    // Licensed
 }
 
 /**
@@ -68,11 +73,13 @@ enum class OpVelocityControlRequests {
 }
 
 //
-// DECLARES REFRESH RATE OF PRIMARY AND SECONDARY SIGNALS
+// DECLARES REFRESH RATE OF PRIMARY AND SECONDARY SIGNALS, BOTH FOR CAN FD AND CAN 2.0
 //
-private val DEFAULT_SIGNAL_FREQUENCY    : Frequency = 100.0.hertz
-private val HIGHER_SIGNAL_FREQUENCY     : Frequency = 250.0.hertz
-private val LOWER_SIGNAL_FREQUENCY      : Frequency = 50.0.hertz
+private val DEFAULT_SIGNAL_FREQUENCY_2_0    : Frequency = 50.0.hertz
+private val HIGHER_SIGNAL_FREQUENCY_2_0     : Frequency = 100.0.hertz
+
+private val DEFAULT_SIGNAL_FREQUENCY_FD     : Frequency = 100.0.hertz
+private val HIGHER_SIGNAL_FREQUENCY_FD      : Frequency = 250.0.hertz
 
 //
 // TIMEOUT FOR APPLYING CONFIGS
@@ -94,13 +101,26 @@ private const val MAX_APPLY_ATTEMPTS_SINGLE_CONFIG  : Int = 2
  *
  * This class also optimizes CANBus utilization by only keeping relevant signals active. Motor configuration
  * and follower requests methods are also included.
- * @param useHigherFrequency Sets position and velocity signals to update at 250Hz instead of the usual 100Hz
+ * @param useHigherFrequency Sets position and velocity signals to update at 250Hz instead of the usual 100Hz (CAN FD)
+ *                              or 100Hz instead of 50Hz (CAN 2.0)
  */
-class OpTalonFX(private val id: Int, private val canBusName: String = "rio", private val useHigherFrequency: Boolean): MotorIO {
-    private val motor = KrakenMotors.createDefaultTalon(id ,canBusName)
+class OpTalonFX(private val id: Int, private val canBus: CANBus = CanBuses.RIO_CANBUS, private val useHigherFrequency: Boolean = false,
+                private val stallConfig: StallConfig = StallConfig(), private val homingConfig: HomingConfig = HomingConfig()
+): MotorIO {
+    private val motor = KrakenMotors.createDefaultTalon(id ,canBus)
     private var isFollower: Boolean = false
 
-    private val voltageOutRequest = VoltageOut(0.0) // For SysId Only. Do NOT use with Torque requests.
+    private val sysIdVoltageRequest = VoltageOut(0.0) // For SysId Only. Do NOT use with Torque requests.
+
+    //
+    // STALL & HOMING FIELDS
+    //
+    private var isStalled: Boolean = false
+    private val stallDebouncer: Debouncer = Debouncer(stallConfig.debounceTime.seconds, Debouncer.DebounceType.kRising)
+
+    private var isHoming: Boolean = false
+    private val homingDebouncer: Debouncer = Debouncer(homingConfig.debounceTime.seconds, Debouncer.DebounceType.kRising)
+    private val homingVoltageRequest = VoltageOut(0.0)
 
     //
     // POSITION BASED REQUESTS
@@ -124,47 +144,160 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
     private fun nonDynamicToDynamicMethod() = IllegalCallerException("Tried a non-dynamic request in a dynamic method. Called for TalonFX [$id].")
     private fun missingParametersForControlType() = IllegalCallerException("Missing parameter for control type. Called for TalonFX [$id].")
 
+    //
+    // MOTOR SIGNALS (CACHED) -> Allows to store their value without refreshing (false argument) until instructed to. Saves Loop Time.
+    //
+    private val positionSignal = motor.getPosition(false)
+    private val velocitySignal = motor.getVelocity(false)
+    private val accelerationSignal = motor.getAcceleration(false)
+    private val temperatureSignal = motor.getDeviceTemp(false)
+    private val outputVoltageSignal = motor.getMotorVoltage(false)
+    private val supplyCurrentSignal = motor.getSupplyCurrent(false)
+    private val torqueCurrentSignal = motor.getTorqueCurrent(false)
+    private val closedLoopTargetPositionSignal = motor.getClosedLoopReference(false)
+    private val closedLoopTargetVelocitySignal = motor.getClosedLoopReferenceSlope(false)
+    private val closedLoopErrorSignal = motor.getClosedLoopError(false)
+    private val dutyCycleSignal = motor.getDutyCycle(false)
+
+    private val allSignals: Array<BaseStatusSignal> = arrayOf(
+        positionSignal, velocitySignal, accelerationSignal,
+        temperatureSignal, outputVoltageSignal, supplyCurrentSignal, torqueCurrentSignal,
+        closedLoopTargetPositionSignal, closedLoopTargetVelocitySignal, closedLoopErrorSignal,
+        dutyCycleSignal
+    )
+
     init {
         optimizeMotorCan() // This method should not be called anywhere else.
     }
 
+    /** If [com.ctre.phoenix6.StatusSignal]s are updating normally, then the motor is connected. Avoids another refresh loop.
+     * Simulation always returns true*/
+    private fun getIsConnected(): Boolean {
+        if (RobotConstants.IS_ROBOT_SIM) return true
+        return BaseStatusSignal.isAllGood(*allSignals)
+    }
+
     override fun updateInputs(inputs: MotorIO.MotorIOInputs) {
+        // Ensures all signals are refreshed. Call ONLY here for CPU, CAN and loop cycle optimization
+        BaseStatusSignal.refreshAll(*allSignals)
+
+        // Although not directly inputs, these methods allow motor safety, homing, and accurate update of those inputs.
+        handleStallState()
+        handleHomingState()
+
         inputs.isConnected = getIsConnected()
 
-        inputs.closedLoopReference.mut_replace(getClosedLoopTargetPosition())
-        inputs.closedLoopReferenceSlope.mut_replace(getClosedLoopTargetVelocity())
+        inputs.isStalled = isStalled
+        inputs.isHoming = isHoming
 
-        inputs.currentPosition.mut_replace(getPosition())
-        inputs.currentVelocity.mut_replace(getVelocity())
-        inputs.currentAcceleration.mut_replace(getAcceleration())
+        inputs.currentPositionRot = positionSignal.valueAsDouble
+        inputs.currentVelocityRps = velocitySignal.valueAsDouble
+        inputs.currentAccelerationRpsSqr = accelerationSignal.valueAsDouble
 
-        inputs.currentTemperature.mut_replace(getTemperature())
-        inputs.outputVoltage.mut_replace(getOutputVoltage())
-        inputs.supplyCurrent.mut_replace(getSupplyCurrent())
-        inputs.torqueCurrent.mut_replace(getTorqueCurrent())
+        inputs.currentTemperatureCelsius = temperatureSignal.valueAsDouble
+        inputs.outputVoltage = outputVoltageSignal.valueAsDouble
+        inputs.supplyCurrent = supplyCurrentSignal.valueAsDouble
+        inputs.torqueCurrent = torqueCurrentSignal.valueAsDouble
+
+        inputs.closedLoopReference = closedLoopTargetPositionSignal.value
+        inputs.closedLoopReferenceSlope = closedLoopTargetVelocitySignal.value
+        inputs.closedLoopError = closedLoopErrorSignal.value
+
+        inputs.dutyCycle = dutyCycleSignal.value
     }
 
     //
-    // Getters for relevant signals
+    // In case the TalonFX object is required somewhere else.
     //
-    fun getPosition(): Angle { return motor.position.value }
-    fun getVelocity(): AngularVelocity { return motor.velocity.value }
-    fun getAcceleration(): AngularAcceleration { return motor.acceleration.value }
-    fun getTemperature(): Temperature { return motor.deviceTemp.value }
-    fun getOutputVoltage(): Voltage { return motor.motorVoltage.value }
-    fun getSupplyCurrent(): Current { return motor.supplyCurrent.value }
-    fun getTorqueCurrent(): Current { return motor.torqueCurrent.value }
-    fun getPower(): Double { return motor.get() }
-    fun getIsConnected(): Boolean { return if(RobotConstants.ROBOT_MODE == RobotMode.SIM) true else motor.isConnected }
-
-    fun getMotorId(): Int { return motor.deviceID }
     fun getMotorInstance(): TalonFX { return motor }
 
-    //
-    // Closed Loop References (motor internally-calculated target position and velocity)
-    //
-    fun getClosedLoopTargetPosition(): Angle { return motor.closedLoopReference.value.rotations }
-    fun getClosedLoopTargetVelocity(): AngularVelocity { return motor.closedLoopReferenceSlope.value.rotationsPerSecond }
+    // --------------- -------- ------- --------------- //
+    // --------------- STALLING METHODS --------------- //
+    // --------------- -------- ------- --------------- //
+
+    /** Tells the motor is not stalled anymore. This re-enables motor control, as any requests are blocked when stalling. */
+    fun clearStallState() {
+        stallDebouncer.calculate(false)
+        isStalled = false
+    }
+
+    /** Call this method periodically, after signal updates in [updateInputs].
+     *
+     * Checks whether the motor is stalled and stops it if it's the case. This check is bypassed if
+     * [stallConfig].enabled = false, if the motor [isFollower] or if the motor [isHoming],
+     * as that requires a small stalling to work.
+     *
+     * If the motor is already stalled, this method will do nothing, as it would've already stopped the motor, and
+     * [isStalled] will remain true, blocking all motor control requests.
+     *
+     * In this case, you are required to manually call [clearStallState] once it's safe to move the motor; as it was
+     * presumably caused by a game piece jam, or a mechanism failure, in which case a human should validate safety. */
+    private fun handleStallState() {
+        if (!stallConfig.enabled || isFollower || isHoming || isStalled) return
+
+        val torqueCurrentAmps: Double = torqueCurrentSignal.value.amps
+        val velocityRps: Double = velocitySignal.value.rotationsPerSecond
+
+        val isStalling = abs(torqueCurrentAmps) >= abs(stallConfig.stallCurrent.amps) &&
+                abs(velocityRps) <= abs(stallConfig.stallVelocity.rotationsPerSecond)
+
+        if (stallDebouncer.calculate(isStalling)) {
+            isStalled = true
+            stopMotor()
+        }
+    }
+
+    // --------------- ------ ------- --------------- //
+    // --------------- HOMING METHODS --------------- //
+    // --------------- ------ ------- --------------- //
+
+    /** Sets the [isHoming] flag = true. Homing is handled periodically. [homingDebouncer] is reset to avoid conflicts.
+     * If [isFollower], an [IllegalCallerException] will be thrown. */
+    fun startHoming() {
+        if (isFollower) { throw commandToFollowerException() }
+        homingDebouncer.calculate(false)
+        isHoming = true
+    }
+
+    /** Stops the motor, cleans the [homingDebouncer] and sets [isHoming] to false
+     * If [isFollower], an [IllegalCallerException] will be thrown. */
+    fun stopHoming() {
+        if (isFollower) { throw commandToFollowerException() }
+        if (isHoming) {
+            stopMotor()
+            homingDebouncer.calculate(false)
+            isHoming = false
+        }
+    }
+
+    /** Call this method periodically, after signal updates in [updateInputs]. If [isHoming] = false, or if the motor
+     * [isFollower], this method will do nothing.
+     *
+     * Sends a [VoltageOut] request according to [homingConfig]. Once the motor hits a homed state, defined by [homingConfig],
+     * it will be stopped, its position will be set to [homingConfig].homedMotorPosition, [clearStallState] will be called,
+     * [homingDebouncer] will be reset and [isHoming] will be set to false.
+     *
+     * You can cancel this process manually anytime by calling [stopHoming] */
+    private fun handleHomingState() {
+        if (!isHoming || isFollower) return
+
+        val signedVolts = abs(homingConfig.homingVoltage.volts) * homingConfig.homingDirection.sign
+        motor.setControl(homingVoltageRequest.withOutput(signedVolts))
+
+        val torqueCurrentAmps: Double = torqueCurrentSignal.value.amps
+        val velocityRps: Double = velocitySignal.value.rotationsPerSecond
+
+        val hitHomedPosition = abs(torqueCurrentAmps) >= abs(homingConfig.stallCurrent.amps) &&
+                abs(velocityRps) <= abs(homingConfig.stallVelocity.rotationsPerSecond)
+
+        if (homingDebouncer.calculate(hitHomedPosition)) {
+            stopMotor()
+            motor.setPosition(homingConfig.homedMotorPosition)
+            clearStallState()
+            homingDebouncer.calculate(false)
+            isHoming = false
+        }
+    }
 
     // --------------- ------- ------- --------------- //
     // --------------- REQUEST METHODS --------------- //
@@ -177,7 +310,7 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
     fun sysIdVoltageRequest(voltage: Voltage) {
         if (isFollower) { throw commandToFollowerException() }
 
-        motor.setControl(voltageOutRequest
+        motor.setControl(sysIdVoltageRequest
             .withOutput(voltage)
         )
     }
@@ -271,16 +404,19 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
      * If you don't give a value to a parameter and the selected Control Type requires it,
      * an [Exception] will be triggered and the program will stop.
      *
+     * If the motor [isStalled] or [isHoming], it will do nothing.
+     *
      * This expects to be called from [angularSubsystemPositionRequest], [angularSubsystemPositionDynamicRequest], and
      * [angularSubsystemVelocityRequest] only. See their documentation for instructions on how to use.
      * Linear subsystems convert all linear measures to angular and call the aforementioned methods.
      */
     private fun handlePositionRequest(requestType: OpPositionControlRequests,
-                              position: Angle, slot: Int,
-                              velocity: AngularVelocity? = null, acceleration: AngularAcceleration? = null,
-                              jerk: Velocity<AngularAccelerationUnit>? = null,
-                              expoKV: Double? = null, expoKA: Double? = null
-                              ) {
+                                      position: Angle, slot: Int,
+                                      velocity: AngularVelocity? = null, acceleration: AngularAcceleration? = null,
+                                      jerk: Velocity<AngularAccelerationUnit>? = null,
+                                      expoKV: Double? = null, expoKA: Double? = null
+    ) {
+        if (isStalled || isHoming) return
         when (requestType) {
             OpPositionControlRequests.POSITION_VOLTAGE              -> { positionVoltageRequest(position, slot) }
             OpPositionControlRequests.POSITION_TORQUE               -> { positionTorqueRequest(position, slot) }
@@ -303,8 +439,11 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
 
     /**
      * Calls the corresponding method based on [requestType].
+     *
+     * If the motor [isStalled] or [isHoming], it will do nothing.
      */
     private fun handleVelocityRequest(requestType: OpVelocityControlRequests, velocity: AngularVelocity, slot: Int) {
+        if (isStalled || isHoming) return
         when (requestType) {
             OpVelocityControlRequests.VELOCITY_VOLTAGE  -> { velocityVoltageRequest(velocity, slot) }
 
@@ -325,11 +464,7 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
      */
     fun angularSubsystemPositionRequest(controlType: OpPositionControlRequests, subsystemPosition: Angle,
                                         limits: MeasureLimits<AngleUnit>, reduction: Reduction, slot: Int = 0) {
-        if (controlType !in listOf( // Make sure user didn't try to use a dynamic request type (not enough parameters)
-                OpPositionControlRequests.POSITION_VOLTAGE,
-                OpPositionControlRequests.POSITION_TORQUE,
-                OpPositionControlRequests.POSITION_EXPO_TORQUE)
-            ) { throw dynamicToNonDynamicMethod() }
+        if (controlType.isDynamic) { throw dynamicToNonDynamicMethod() }
 
         val subsystemClampedAngle: Angle = limits.coerceIn(subsystemPosition) as Angle
         val motorTransformedAngle: Angle = reduction.unapply(subsystemClampedAngle)
@@ -354,7 +489,7 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
      * motion targets).
      *
      * @param newSubsystemMotionTargets is Required for [OpPositionControlRequests.POSITION_DYNAMIC_TORQUE] only
-     * @param expoVelocity is Required for [OpPositionControlRequests.POSITION_DYNAMIC_EXPO_TORQUE] only
+     * @param expoVelocity is Required for [OpPositionControlRequests.POSITION_DYNAMIC_EXPO_TORQUE] only. Keep in subsystem units.
      * @param expoKV is Required for [OpPositionControlRequests.POSITION_DYNAMIC_EXPO_TORQUE] only
      * @param expoKA is Required for [OpPositionControlRequests.POSITION_DYNAMIC_EXPO_TORQUE] only
      */
@@ -363,10 +498,7 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
                                                newSubsystemMotionTargets: AngularMotionTargets? = null,
                                                expoVelocity: AngularVelocity? = null,
                                                expoKV: Double? = null, expoKA: Double? = null, slot: Int = 0) {
-        if (controlType !in listOf( // Make sure user didn't try to use a non-dynamic request type
-                OpPositionControlRequests.POSITION_DYNAMIC_TORQUE,
-                OpPositionControlRequests.POSITION_DYNAMIC_EXPO_TORQUE)
-        ) { throw nonDynamicToDynamicMethod() }
+        if (controlType.isDynamic.not()) { throw nonDynamicToDynamicMethod() }
 
         val subsystemClampedAngle: Angle = limits.coerceIn(subsystemPosition) as Angle
         val motorTransformedAngle: Angle = reduction.unapply(subsystemClampedAngle)
@@ -384,7 +516,7 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
             handlePositionRequest(
                 requestType = controlType,
                 position = motorTransformedAngle, slot = slot,
-                velocity = expoVelocity,
+                velocity = reduction.unapply(expoVelocity),
                 expoKV = expoKV, expoKA = expoKA
             )
         } else { throw missingParametersForControlType() } // Interrupt program to inform devs of parameter emptiness.
@@ -436,10 +568,7 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
                                               expoVelocity: LinearVelocity? = null,
                                               expoKV: Double? = null, expoKA: Double? = null,
                                               slot: Int = 0) {
-        if (controlType !in listOf( // Make sure user didn't try to use a non-dynamic request type
-                OpPositionControlRequests.POSITION_DYNAMIC_TORQUE,
-                OpPositionControlRequests.POSITION_DYNAMIC_EXPO_TORQUE)
-        ) { throw nonDynamicToDynamicMethod() }
+        if (controlType.isDynamic.not()) { throw nonDynamicToDynamicMethod() }
 
         val linearToAngularSubsystemDisplacement = sprocket.linearDisplacementToAngularDisplacement(subsystemDisplacement)
         val linearToAngularLimits = MeasureLimits(
@@ -491,14 +620,14 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
      * Applies the reduction to get subsystem position
      */
     fun getMotorToAngularSubsystemPosition(reduction: Reduction): Angle {
-        return reduction.apply(getPosition())
+        return reduction.apply(positionSignal.value)
     }
 
     /**
      * Applies reduction to get subsystem velocity
      */
     fun getMotorToAngularSubsystemVelocity(reduction: Reduction): AngularVelocity {
-        return reduction.apply(getVelocity())
+        return reduction.apply(velocitySignal.value)
     }
 
     /**
@@ -506,7 +635,7 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
      */
     fun getMotorToLinearSubsystemDisplacement(reduction: Reduction, sprocket: Sprocket): Distance {
         return sprocket.angularDisplacementToLinearDisplacement(
-            reduction.apply(getPosition())
+            reduction.apply(positionSignal.value)
         )
     }
 
@@ -515,7 +644,7 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
      */
     fun getMotorToLinearSubsystemVelocity(reduction: Reduction, sprocket: Sprocket): LinearVelocity {
         return sprocket.angularVelocityToLinearVelocity(
-            reduction.apply(getVelocity())
+            reduction.apply(velocitySignal.value)
         )
     }
 
@@ -568,29 +697,31 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
      * Consult an Area Lead / Captain if you consider another signal as necessary.
      */
     private fun optimizeMotorCan() {
-        motor.optimizeBusUtilization()
-        with(motor) {
-            position.setUpdateFrequency(if (useHigherFrequency) HIGHER_SIGNAL_FREQUENCY else DEFAULT_SIGNAL_FREQUENCY)
-            velocity.setUpdateFrequency(if (useHigherFrequency) HIGHER_SIGNAL_FREQUENCY else DEFAULT_SIGNAL_FREQUENCY)
+        val isCanFD = canBus.isNetworkFD
+        val defaultFqz = if (isCanFD) DEFAULT_SIGNAL_FREQUENCY_FD else DEFAULT_SIGNAL_FREQUENCY_2_0
+        val higherFqz = if (isCanFD) HIGHER_SIGNAL_FREQUENCY_FD else HIGHER_SIGNAL_FREQUENCY_2_0
 
-            acceleration.setUpdateFrequency(DEFAULT_SIGNAL_FREQUENCY)
-            closedLoopReference.setUpdateFrequency(DEFAULT_SIGNAL_FREQUENCY)
-            torqueCurrent.setUpdateFrequency(DEFAULT_SIGNAL_FREQUENCY)   // Required by followers (Phoenix 6 documentation)
-            motorVoltage.setUpdateFrequency(DEFAULT_SIGNAL_FREQUENCY)    // Required by followers (Phoenix 6 documentation)
-            supplyCurrent.setUpdateFrequency(DEFAULT_SIGNAL_FREQUENCY)
-            dutyCycle.setUpdateFrequency(DEFAULT_SIGNAL_FREQUENCY)       // Required by followers (Phoenix 6 documentation)
+        BaseStatusSignal.setUpdateFrequencyForAll(
+            if (useHigherFrequency) higherFqz else defaultFqz,
+            positionSignal, velocitySignal
+        )
 
-            controlMode.setUpdateFrequency(LOWER_SIGNAL_FREQUENCY)
-            deviceTemp.setUpdateFrequency(LOWER_SIGNAL_FREQUENCY)
-            version.setUpdateFrequency(LOWER_SIGNAL_FREQUENCY)
-        }
+        BaseStatusSignal.setUpdateFrequencyForAll(
+            defaultFqz,
+            accelerationSignal,
+            supplyCurrentSignal, torqueCurrentSignal,
+            closedLoopTargetPositionSignal, closedLoopTargetVelocitySignal, closedLoopErrorSignal,
+            outputVoltageSignal, dutyCycleSignal
+        )
+
+        motor.optimizeBusUtilization() // Sets all other signals to 4Hz
     }
 
     /**
      * First, clears all sticky faults (which happen after a brownout, unlicensed pro feature access, etc.)
      * and then applies the [config].
      * Should only be called during initial configuration. There are dedicated methods to update SlotConfigs and CurrentLimits
-     * @see applySlotConfigs
+     * @see applySlot0Configs
      * @see applyCurrentLimitConfigs
      */
     fun applyFullConfigAndClearFaults(config: TalonFXConfiguration) {
@@ -599,14 +730,34 @@ class OpTalonFX(private val id: Int, private val canBusName: String = "rio", pri
     }
 
     /**
-     * Used specifically for updating Control Gain configs without reapplying everything else, saving loop cycle time.
+     * Used specifically for updating [Slot0Configs] without reapplying everything else, saving loop cycle time.
      * An [Exception] will be thrown if commanded by a follower motor, as it does not need this (just mirrors lead).
      */
-    fun applySlotConfigs(slot0Configs: Slot0Configs, slot1Configs: Slot1Configs, slot2Configs: Slot2Configs) {
+    fun applySlot0Configs(slot0Configs: Slot0Configs) {
         if (isFollower) { throw commandToFollowerException() }
         if (getIsConnected()) {
             tryUntilOk(MAX_APPLY_ATTEMPTS_SINGLE_CONFIG) { motor.configurator.apply(slot0Configs, SINGLE_CONFIG_APPLYING_TIMEOUT.seconds) }
+        }
+    }
+
+    /**
+     * Used specifically for updating [Slot1Configs] without reapplying everything else, saving loop cycle time.
+     * An [Exception] will be thrown if commanded by a follower motor, as it does not need this (just mirrors lead).
+     */
+    fun applySlot1Configs(slot1Configs: Slot1Configs) {
+        if (isFollower) { throw commandToFollowerException() }
+        if (getIsConnected()) {
             tryUntilOk(MAX_APPLY_ATTEMPTS_SINGLE_CONFIG) { motor.configurator.apply(slot1Configs, SINGLE_CONFIG_APPLYING_TIMEOUT.seconds) }
+        }
+    }
+
+    /**
+     * Used specifically for updating [Slot2Configs] without reapplying everything else, saving loop cycle time.
+     * An [Exception] will be thrown if commanded by a follower motor, as it does not need this (just mirrors lead).
+     */
+    fun applySlot2Configs(slot2Configs: Slot2Configs) {
+        if (isFollower) { throw commandToFollowerException() }
+        if (getIsConnected()) {
             tryUntilOk(MAX_APPLY_ATTEMPTS_SINGLE_CONFIG) { motor.configurator.apply(slot2Configs, SINGLE_CONFIG_APPLYING_TIMEOUT.seconds) }
         }
     }

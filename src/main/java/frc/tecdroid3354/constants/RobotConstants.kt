@@ -1,5 +1,7 @@
 package frc.tecdroid3354.constants
 
+import com.ctre.phoenix6.CANBus
+import com.ctre.phoenix6.CANBus.roboRIO
 import edu.wpi.first.math.geometry.Rotation3d
 import edu.wpi.first.math.geometry.Transform3d
 import edu.wpi.first.math.geometry.Translation2d
@@ -31,6 +33,7 @@ enum class RobotMode {
 
 object RobotConstants {
     val ROBOT_MODE                      : RobotMode = if (RobotBase.isReal()) RobotMode.REAL else RobotMode.SIM
+    val IS_ROBOT_SIM                    : Boolean = ROBOT_MODE == RobotMode.SIM
     val LOOP_TIME                       : Time = 20.0.milliseconds
     val IS_RED_ALLIANCE                 : BooleanSupplier =
         { DriverStation.getAlliance().isPresent && DriverStation.getAlliance().get() == DriverStation.Alliance.Red }
@@ -95,14 +98,12 @@ object RobotTransformations {
  * to prevent any mismatch between IDs.
  */
 object CanBuses {
-    const val RIO_CANBUS         : String = "rio"
-    const val CANIVORE_CANBUS    : String = "canivore"
+    val RIO_CANBUS         : CANBus = roboRIO()
+    val CANIVORE_CANBUS    : CANBus = CANBus("canivore", "./logs/example.hoot")
 }
 
 /** Stores values that are only used for simulation */
 object SimConstants {
-    val NEUTRAL_MOTOR_TEMPERATURE: Temperature = 45.0.degreesCelsius
-
     // Based off Falcon 500, which should be fairly similar to Kraken x60 MOI
     val ESTIMATED_MOTOR_MOI                     : MomentOfInertia = (3.6e-5).kilogramSquareMeters
     const val FREEDOM_UNITS_TO_METRIC_MOI       : Double = 0.00029263965

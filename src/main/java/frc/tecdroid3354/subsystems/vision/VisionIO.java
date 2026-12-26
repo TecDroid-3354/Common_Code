@@ -21,13 +21,14 @@ public interface VisionIO {
     @AutoLog
     class VisionIOInputs {
         public boolean connected = false;
-        public TargetObservation latestTargetObservation = new TargetObservation(new Rotation2d(), new Rotation2d(), 0.0, -1);
+        public TargetObservation latestTargetObservation = new TargetObservation(new Rotation2d(), new Rotation2d(),
+                0.0, -1, new Pose3d());
         public PoseObservation[] poseObservations = new PoseObservation[0];
         public int[] tagIds = new int[0];
     }
 
     /** Represents the angle to a simple target, not used for pose estimation. */
-    record TargetObservation(Rotation2d tx, Rotation2d ty, double distanceMeters, int targetId) {}
+    record TargetObservation(Rotation2d tx, Rotation2d ty, double distanceMeters, int targetId, Pose3d botPoseTargetSpace) {}
 
     /** Represents a robot pose sample used for pose estimation. */
     record PoseObservation(
@@ -45,4 +46,11 @@ public interface VisionIO {
     }
 
     default void updateInputs(VisionIOInputs inputs) {}
+
+    /**
+     * Configures the camera's frame throttle to manage thermal load.
+     * Note: This only works for Limelight hardware. PhotonVision does not support this via code.
+     * @param enabled Whether the camera should be throttled (skip frames for cooling purposes)
+     */
+    default void setThrottle(boolean enabled) {}
 }

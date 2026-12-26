@@ -16,7 +16,7 @@ import frc.tecdroid3354.constants.SubsystemsControlRequests
 import frc.tecdroid3354.constants.SubsystemsMotionTargets
 import frc.tecdroid3354.constants.SubsystemsMovementLimits
 import frc.tecdroid3354.constants.SubsystemsPresetTargets
-import frc.tecdroid3354.subsystems.templates.angularVelocity.FlywheelConstants
+import frc.tecdroid3354.utils.degrees
 import frc.tecdroid3354.utils.interfaces.MotorIO
 import frc.tecdroid3354.utils.devices.OpTalonFX
 import frc.tecdroid3354.utils.kilogramSquareMeters
@@ -24,7 +24,6 @@ import frc.tecdroid3354.utils.meters
 import frc.tecdroid3354.utils.radians
 import frc.tecdroid3354.utils.radiansPerSecond
 import frc.tecdroid3354.utils.seconds
-import java.util.Optional
 
 class JointIOSim: JointIO {
     private val subsystemSim: SingleJointedArmSim = SingleJointedArmSim(
@@ -43,18 +42,24 @@ class JointIOSim: JointIO {
     )
 
     private val leadMotorReal     : OpTalonFX = OpTalonFX(
-        JointConstants.Identification.LEAD_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME,
-        JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY
+        id = JointConstants.Identification.LEAD_MOTOR_ID,
+        canBus = JointConstants.Identification.JOINT_CANBUS,
+        useHigherFrequency = JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY,
+        stallConfig = JointConstants.Safety.STALL_CONFIGS,
+        homingConfig = JointConstants.Safety.HOMING_CONFIGS
     )
     private val followerMotorReal : OpTalonFX = OpTalonFX(
-        JointConstants.Identification.FOLLOWER_MOTOR_ID, JointConstants.Identification.JOINT_CANBUS_NAME,
-        JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY
+        id = JointConstants.Identification.FOLLOWER_MOTOR_ID,
+        canBus = JointConstants.Identification.JOINT_CANBUS,
+        useHigherFrequency = JointConstants.PhoenixMotorConfiguration.ENABLE_HIGHER_FREQUENCY,
+        stallConfig = JointConstants.Safety.STALL_CONFIGS,
+        homingConfig = JointConstants.Safety.HOMING_CONFIGS
     )
 
     private val leadMotorSim        : TalonFXSimState = leadMotorReal.getMotorInstance().simState
     private val followerMotorSim    : TalonFXSimState = followerMotorReal.getMotorInstance().simState
 
-    private val inverseMotorReading: Boolean = when(FlywheelConstants.PhoenixMotorConfiguration.followerMotorAlignment) {
+    private val inverseMotorReading: Boolean = when(JointConstants.PhoenixMotorConfiguration.followerMotorAlignment) {
         MotorAlignmentValue.Aligned -> false
         MotorAlignmentValue.Opposed -> true
     }
@@ -65,6 +70,10 @@ class JointIOSim: JointIO {
     @Suppress("DuplicatedCode")
     override fun updateJointInputs(inputs: JointIO.JointIOInputs,
                                    leadMotorInputs: MotorIO.MotorIOInputs, followerMotorInputs: MotorIO.MotorIOInputs)  {
+        // Make sure you update motor inputs before doing anything with them. This ensures fresh data.
+        leadMotorReal.updateInputs(leadMotorInputs)
+        followerMotorReal.updateInputs(followerMotorInputs)
+
         //
         // START PHYSICS UPDATE
         //
@@ -92,12 +101,9 @@ class JointIOSim: JointIO {
         //
         // END PHYSICS UPDATE
         //
-        inputs.jointActualPosition.mut_replace(subsystemSim.angleRads.radians)
-        inputs.jointTargetPosition.mut_replace(jointTargetPosition)
-        inputs.jointManualTargetPosition.mut_replace(jointManualTargetPosition)
-
-        leadMotorReal.updateInputs(leadMotorInputs)
-        followerMotorReal.updateInputs(followerMotorInputs)
+        inputs.jointActualPositionDegrees = Math.toDegrees(subsystemSim.angleRads)
+        inputs.jointTargetPositionDegrees = jointTargetPosition.degrees
+        inputs.jointManualTargetPositionDegrees = jointManualTargetPosition.degrees
     }
 
     override fun updateJointManualPosition(newJointPosition: Angle) {
@@ -105,23 +111,20 @@ class JointIOSim: JointIO {
     }
 
     override fun updateJointMotorsControlGains(slot: Int) {
-        val validatedSlot = MathUtil.clamp(slot, 0, 2) // Make sure the selected slot is either 0, 1, or 2
-        // Clone the initial config
-        val newMotorsConfig = JointConstants.PhoenixMotorConfiguration.initialMotorsConfiguration.clone()
+        // Make sure the selected slot is either 0, 1, or 2
+        val validatedSlot = MathUtil.clamp(slot, 0, 2)
 
-        when (validatedSlot) { // Update the corresponding Slot Configs
+        when (validatedSlot) { // Update the corresponding Slot Configs. No secondary / tertiary gains declared
             0 -> {
-                newMotorsConfig.Slot0 = SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot0Configs()
+                leadMotorReal.applySlot0Configs(SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot0Configs())
             }
-            1 -> { // Secondary not declared
-                newMotorsConfig.Slot1 = SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot1Configs()
+            1 -> {
+                leadMotorReal.applySlot1Configs(SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot1Configs())
             }
             else -> { // Can assume else {} branch to be 2, but defaults to primary since tertiary are not declared.
-                newMotorsConfig.Slot2 = SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot2Configs()
+                leadMotorReal.applySlot2Configs(SubsystemsControlGains.JOINT_MOTOR_PRIMARY_GAINS.updatePhoenixSlot2Configs())
             }
         }
-
-        leadMotorReal.applySlotConfigs(newMotorsConfig.Slot0, newMotorsConfig.Slot1, newMotorsConfig.Slot2)
     }
 
     override fun setJointManualPosition(): Runnable {
@@ -154,6 +157,18 @@ class JointIOSim: JointIO {
 
     override fun stopJoint(): Runnable {
         return { leadMotorReal.stopMotor() }
+    }
+
+    override fun startJointHoming(): Runnable {
+        return { leadMotorReal.startHoming() }
+    }
+
+    override fun stopJointHoming(): Runnable {
+        return { leadMotorReal.stopHoming() }
+    }
+
+    override fun clearJointStallState(): Runnable {
+        return { leadMotorReal.clearStallState() }
     }
 
     override fun coastJointMotors(): Runnable {
