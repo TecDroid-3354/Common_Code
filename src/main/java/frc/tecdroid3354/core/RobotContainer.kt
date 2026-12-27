@@ -34,6 +34,7 @@ import frc.tecdroid3354.subsystems.vision.*
 import frc.tecdroid3354.systems.Superstructure
 import frc.tecdroid3354.utils.meters
 import frc.tecdroid3354.utils.simulation.RobotBumpSim
+import frc.tecdroid3354.visualization.ReefArmVisualization
 import org.ironmaple.simulation.SimulatedArena
 import org.ironmaple.simulation.drivesims.SwerveDriveSimulation
 import org.ironmaple.simulation.seasonspecific.rebuilt2026.Arena2026Rebuilt
@@ -152,6 +153,9 @@ object RobotContainer
                     && DriverStation.isTeleop() }
                 .whileTrue(superstructure.idleArm())
                 .onFalse(superstructure.homeArm())
+
+            // Keys 1 to 7: inverse kinematics example for the 2025 reef. Only drawings, it does not move any subsystem
+            ReefArmVisualization().configureBindings()
         }
 
         driverController.options()

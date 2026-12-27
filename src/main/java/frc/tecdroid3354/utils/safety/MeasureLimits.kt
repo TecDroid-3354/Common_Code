@@ -28,7 +28,7 @@ data class MeasureLimits <U: Unit>(
     fun coerceIn(value: Measure<U>) = clamp(minimum, maximum, value)
 
     operator fun contains(measure: Measure<U>): Boolean {
-        return minimum.lt(measure) && maximum.gt(measure)
+        return minimum.lte(measure) && maximum.gte(measure)
     }
 
     operator fun compareTo(measure: Measure<U>): Int =

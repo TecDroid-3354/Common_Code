@@ -78,8 +78,9 @@ longer documents, and `.claude/` the guides that AI assistants follow in this pr
 ### Code that is not connected
 
 This project is a shared base for different types of robots, so **not everything in it is used by the example robot**. You may find
-constants, calculations or complete systems for mechanisms that have no template and no subsystem here, for example the inverse
-kinematics of an arm with 3 joints. They are kept so that a future robot with that mechanism can use them.
+constants, calculations or complete systems for mechanisms that have no template and no subsystem here, for example the
+[inverse kinematics of an arm with 3 joints](docs/INVERSE_KINEMATICS_3DOF.md). They are kept so that a future robot with that
+mechanism can use them.
 
 - **It is not an error or forgotten code.** Do not delete it, or create a subsystem for it, only because nothing uses it.
 - **It must be independent:** it should not need a subsystem that does not exist here, or change how the rest of the project works.
@@ -307,6 +308,11 @@ Run `simulateJava`, choose a mode in the Sim GUI and connect AdvantageScope to t
   where the code *thinks* it is.
 - **Mechanisms:** `Subsystems Mechanism2d` shows the arm in 2D. For the 3D models, select `ascope_assets/` as the custom assets
   folder in AdvantageScope.
+- **Velocity vectors:** drag `Vector_Speeds/Field_Speed` (total velocity), `Vector_Velocities/Radial/HUB` or
+  `Vector_Velocities/Tangential/HUB` to a 2D or 3D field, and set their type to **Trajectory** to see them as arrows.
+  AdvantageScope may choose another type at first. 1 meter in the field is 1 m/s.
+- **Arm example:** keys 1 to 7 move the drawing of an arm in front of the 2025 reef, without moving any subsystem.
+  [How to see it](docs/INVERSE_KINEMATICS_3DOF.md#example-the-2025-reef).
 - **Reset:** every time you disable, the robot returns to (3, 3) and the field resets.
 
 Simulation is good for finding logic, unit and direction mistakes. It does **not** replace tuning on the real robot.

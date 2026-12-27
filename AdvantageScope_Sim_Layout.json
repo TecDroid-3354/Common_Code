@@ -665,6 +665,43 @@
               "controllerUUID": "t3bap7p2six4x9amlb1013mrftegvuwb",
               "renderer": null,
               "controlsHeight": 200
+            },
+            {
+              "type": 10,
+              "title": "Arm Vectors",
+              "controller": [
+                {
+                  "type": "mechanism",
+                  "logKey": "NT:/AdvantageKit/RealOutputs/Arm System/Motion/Measured Vectors",
+                  "logType": "Mechanism2d",
+                  "visible": true,
+                  "options": {}
+                },
+                {
+                  "type": "mechanism",
+                  "logKey": "NT:/AdvantageKit/RealOutputs/Arm System/Motion/Setpoint Vectors",
+                  "logType": "Mechanism2d",
+                  "visible": true,
+                  "options": {}
+                },
+                {
+                  "type": "mechanism",
+                  "logKey": "NT:/AdvantageKit/RealOutputs/Arm System/Vectors",
+                  "logType": "Mechanism2d",
+                  "visible": true,
+                  "options": {}
+                },
+                {
+                  "type": "mechanism",
+                  "logKey": "NT:/AdvantageKit/RealOutputs/Arm Visualization/Reef",
+                  "logType": "Mechanism2d",
+                  "visible": true,
+                  "options": {}
+                }
+              ],
+              "controllerUUID": "cbw7xqwvjr8iiq3i9lzc2v5nj57xxwfj",
+              "renderer": null,
+              "controlsHeight": 200
             }
           ]
         }

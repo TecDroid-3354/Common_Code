@@ -29,8 +29,10 @@ import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import frc.tecdroid3354.constants.RobotConstants;
+import frc.tecdroid3354.constants.RobotVisualization;
 import frc.tecdroid3354.constants.SubsystemsControlGains;
 import frc.tecdroid3354.subsystems.drive.Drive;
+import frc.tecdroid3354.utils.simulation.VectorArrow;
 import org.littletonrobotics.junction.Logger;
 
 import java.text.DecimalFormat;
@@ -121,7 +123,8 @@ public class DriveCommands {
     /** Creates a vector from robot to target and returns the projection of the velocity vector onto the distance unit vector
      * <p>  - Positive result = Driving towards the target </p>
      * <p>  - Negative result = Driving away from target </p>
-     * @param velocityName Used for visual representation under Vector_Velocities/Radial/{@code velocityName}
+     * @param velocityName Used for visual representation under Vector_Velocities/Radial/{@code velocityName}. In AdvantageScope,
+     *                     add it to the field as a "Trajectory" to see it as an arrow
      * */
     public static LinearVelocity getRobotRadialVelocity(ChassisSpeeds fieldRelativeSpeeds,
                                                         Pose2d robotPose, Translation2d fieldToTarget,
@@ -137,11 +140,10 @@ public class DriveCommands {
         Translation2d velocityVector = new Translation2d(fieldRelativeSpeeds.vxMetersPerSecond, fieldRelativeSpeeds.vyMetersPerSecond);
         double radialVectorNorm = velocityVector.dot(radialUnitVector);
 
-        Translation2d radialVectorEnd = robotPose.getTranslation().plus(radialUnitVector.times(radialVectorNorm));
-
-        // Allows arrow-like visualization in AdvantageScope
-        Logger.recordOutput("Vector_Velocities/Radial/" + velocityName, new Translation3d(robotPose.getX(), robotPose.getY(), 0.5),
-                new Translation3d(radialVectorEnd.getX(), radialVectorEnd.getY(), 0.5));
+        // Allows arrow visualization in AdvantageScope
+        Logger.recordOutput("Vector_Velocities/Radial/" + velocityName, VectorArrow.getFieldArrow(
+                robotPose.getTranslation(), radialUnitVector.times(radialVectorNorm),
+                RobotVisualization.INSTANCE.getVELOCITY_VECTORS_HEIGHT()));
 
         return MetersPerSecond.of(radialVectorNorm);
     }
@@ -149,7 +151,8 @@ public class DriveCommands {
     /** Rotates the robot -> target vector 90deg CCW and returns the projection of the velocity vector onto the tangential unit vector
      * <p>  - Positive result = Orbiting the target Counter-Clockwise </p>
      * <p>  - Negative result = Orbiting the target Clockwise </p>
-     * @param velocityName Used for visual representation under Vector_Velocities/Tangential/{@code velocityName}
+     * @param velocityName Used for visual representation under Vector_Velocities/Tangential/{@code velocityName}. In AdvantageScope,
+     *                     add it to the field as a "Trajectory" to see it as an arrow
      * */
     public static LinearVelocity getRobotTangentialVelocity(ChassisSpeeds fieldRelativeSpeeds,
                                                             Pose2d originPose, Translation2d fieldToTarget,
@@ -167,11 +170,10 @@ public class DriveCommands {
         Translation2d velocityVector = new Translation2d(fieldRelativeSpeeds.vxMetersPerSecond, fieldRelativeSpeeds.vyMetersPerSecond);
         double tangentialVectorNorm = velocityVector.dot(tangentialUnitVector);
 
-        Translation2d tangentialVectorEnd = originPose.getTranslation().plus(tangentialUnitVector.times(tangentialVectorNorm));
-
-        // Allows arrow-like visualization in AdvantageScope
-        Logger.recordOutput("Vector_Velocities/Tangential/" + velocityName, new Translation3d(originPose.getX(), originPose.getY(), 0.5),
-                new Translation3d(tangentialVectorEnd.getX(), tangentialVectorEnd.getY(), 0.5));
+        // Allows arrow visualization in AdvantageScope
+        Logger.recordOutput("Vector_Velocities/Tangential/" + velocityName, VectorArrow.getFieldArrow(
+                originPose.getTranslation(), tangentialUnitVector.times(tangentialVectorNorm),
+                RobotVisualization.INSTANCE.getVELOCITY_VECTORS_HEIGHT()));
 
         return MetersPerSecond.of(tangentialVectorNorm);
     }

@@ -45,6 +45,7 @@ import frc.tecdroid3354.constants.*;
 import frc.tecdroid3354.generated.SwerveTunerConstants;
 import frc.tecdroid3354.subsystems.vision.Vision;
 import frc.tecdroid3354.utils.LocalADStarAK;
+import frc.tecdroid3354.utils.simulation.VectorArrow;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
@@ -340,16 +341,15 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
         return kinematics.toChassisSpeeds(getModuleStates());
     }
 
-    /** Returns the measured chassis speeds of the robot, converted to field-frame of reference. The vector is logged. */
+    /** Returns the measured chassis speeds of the robot, converted to field-frame of reference. The vector is logged under
+     * Vector_Speeds/Field_Speed. In AdvantageScope, add it to the field as a "Trajectory" to see it as an arrow. */
     @AutoLogOutput(key = "SwerveChassisSpeeds/Measured_Field_Relative")
     public ChassisSpeeds getFieldRelativeChassisSpeeds() {
         ChassisSpeeds fieldRelativeSpeeds = ChassisSpeeds.fromRobotRelativeSpeeds(getRobotRelativeChassisSpeeds(), getRotation());
         Translation2d velocityVector = new Translation2d(fieldRelativeSpeeds.vxMetersPerSecond, fieldRelativeSpeeds.vyMetersPerSecond);
-        Translation2d velocityVectorEnd = getPose().getTranslation().plus(velocityVector);
 
-        Logger.recordOutput("Vector_Speeds/Field_Speed",
-                new Translation3d(getPose().getX(), getPose().getY(), 0.5),
-                new Translation3d(velocityVectorEnd.getX(), velocityVectorEnd.getY(), 0.5));
+        Logger.recordOutput("Vector_Speeds/Field_Speed", VectorArrow.getFieldArrow(
+                getPose().getTranslation(), velocityVector, RobotVisualization.INSTANCE.getVELOCITY_VECTORS_HEIGHT()));
         return fieldRelativeSpeeds;
     }
 
