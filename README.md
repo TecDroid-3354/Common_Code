@@ -64,7 +64,7 @@ Everything is under [`src/main/java/frc/tecdroid3354/`](src/main/java/frc/tecdro
 | Folder                | Contents                                                                                       |
 |-----------------------|------------------------------------------------------------------------------------------------|
 | `core/`               | `Robot`, `RobotContainer`, `Main`                                                              |
-| `systems/`            | `Superstructure`                                                                               |
+| `systems/`            | `Superstructure`, and systems kept for other types of robots ([see below](#code-that-is-not-connected)) |
 | `subsystems/`         | `drive/`, `vision/`, `templates/`, and one folder for each mechanism you add                   |
 | `commands/`           | `DriveCommands`: joystick driving, aiming and drive characterization                           |
 | `constants/`          | `RobotConstants` (robot-wide), `ControlConstants` (what we tune), `FieldConstants`             |
@@ -74,6 +74,18 @@ Everything is under [`src/main/java/frc/tecdroid3354/`](src/main/java/frc/tecdro
 
 Also: `src/main/deploy/` has the autos and trajectories, `ascope_assets/` the 3D robot models for AdvantageScope, `docs/`
 longer documents, and `.claude/` the guides that AI assistants follow in this project.
+
+### Code that is not connected
+
+This project is a shared base for different types of robots, so **not everything in it is used by the example robot**. You may find
+constants, calculations or complete systems for mechanisms that have no template and no subsystem here, for example the inverse
+kinematics of an arm with 3 joints. They are kept so that a future robot with that mechanism can use them.
+
+- **It is not an error or forgotten code.** Do not delete it, or create a subsystem for it, only because nothing uses it.
+- **It must be independent:** it should not need a subsystem that does not exist here, or change how the rest of the project works.
+- **Its comments must explain** what it solves, which mechanism it is for, and what has been tested.
+
+When you create a season's robot, connect what you need and remove the rest from **that** repository, not from this one.
 
 ### Startup: `RobotContainer`
 
@@ -326,7 +338,7 @@ If an improvement is useful for every robot, bring it back to this repository.
   and WPILib's geometry classes use Y positive to the *left*. Check the signs before using these transforms in calculations.
 - **The intake rollers have no button:** their actions exist in `Superstructure`, but nothing calls them.
 - **2027:** this project targets the roboRIO and WPILib 2026. The plan for the next version is in
-  [`docs/COMMANDS_V3_MIGRATION.md`](docs/COMMANDS_V3_MIGRATION.md).
+  [`docs/COMMANDS_V3_MIGRATION.md`](docs/COMMANDS_V3_MIGRATION.md) and [`docs/OPMODES_STRUCTURE.md`](docs/OPMODES_STRUCTURE.md).
 
 ## Credits
 

@@ -1,34 +1,73 @@
 # Commands v3 Migration (DRAFT)
 
-Based on WPILib `2027.1-1.0-beta` (December 19, 2026) and its documentation, as of December 26, 2026. APIs may still
-change before kickoff.
+**Plan:** start with WPILib `2027.0.0-alpha-8` in simulation, to adapt to Commands v3 and OpModes, then move to the beta.
+Based on alpha 8 (October 30, 2026), `2027.1-1.0-beta` (December 19, 2026) and their documentation, as of December 26, 2026.
+APIs may still change before kickoff.
 
 The Kotlin helpers, subsystem and Superstructure patterns below were compiled against hand-written stubs of the beta's
 method signatures. They have **not** been compiled against the real library, simulated, or run on a robot.
 
 ## 1. Before starting
 
-**Use the beta, not an alpha.** The beta replaced the alphas, breaks compatibility with their vendor libraries, and
-CTRE no longer supports its alpha releases.
-
 **2027 code does not run on a roboRIO**, only on Systemcore. Without one you can still compile and simulate. Keep `main`
 on 2026 and migrate in a separate branch.
 
 **Commands v2 and v3 cannot be installed together**, so commands must be migrated all at once. Any library that depends on
-v2 blocks the switch:
+v2 blocks the switch.
 
-| Library        | Beta 1                         | Commands v3                                                        | Used here for                      |
-|----------------|--------------------------------|--------------------------------------------------------------------|------------------------------------|
-| Phoenix 6      | Yes (`27.0.0-beta-1`)          | Not affected                                                       | Everything                         |
-| AdvantageKit   | Yes (`27.0.0-beta-1`)          | Yes. v3 swerve template exists in its repo, not released yet       | Logging, IO layers                 |
-| PathPlannerLib | **No** (alpha 7/8 only)        | **No.** Draft, untested pull request                               | Autos, `Drive`, warmup commands    |
-| ChoreoLib      | **No** (alpha 7/8 only)        | Yes, separate v3 vendordep (alpha)                                 | Trajectories only, not the library |
-| PhotonLib      | **No** (alpha 7/8 dev release) | Not checked                                                        | `VisionIOPhotonVision`, simulation |
-| maple-sim      | No 2027 release found          | Not checked                                                        | Drive simulation                   |
+### 1.1 Which libraries work
 
-**Decision needed: PathPlanner.** Our autos already follow Choreo trajectories, so ChoreoLib v3 is the most direct
-replacement if PathPlanner has no v3 release by kickoff. The alternative is migrating to 2027 while staying on Commands v2,
-which is still supported, and moving to v3 later.
+| Library        | Alpha 8                     | Beta 1                | With Commands v3                                                         | Used here for                    |
+|----------------|-----------------------------|-----------------------|--------------------------------------------------------------------------|----------------------------------|
+| Phoenix 6      | Yes (`26.70.0-alpha-2`)     | Yes (`27.0.0-beta-1`) | Yes, it does not use commands                                            | Everything                       |
+| AdvantageKit   | Yes (`27.0.0-alpha-7`)      | Yes (`27.0.0-beta-1`) | Yes, it does not use commands                                            | Logging, IO layers               |
+| ChoreoLib      | Yes (`2027.0.0-alpha-3`)    | **No**                | Only reading trajectories. Its v3 commands are finished, but not published | Only the trajectory files        |
+| PathPlannerLib | Yes (`2027.0.0-alpha-4.1`)  | **No**                | **No.** Open pull request                                                | Autos, `Drive`, warmup commands  |
+| PhotonLib      | Development version only    | **No**                | Not checked                                                              | `VisionIOPhotonVision`, simulation |
+| maple-sim      | **No.** Open pull request   | **No**                | Not checked                                                              | Drive simulation                 |
+
+### 1.2 Alpha 8 first, then the beta
+
+The alpha is a good place to learn: Commands v3 is almost the same as in the beta, OpModes already exist, and more libraries work.
+But it has limits:
+
+- **It does not solve PathPlanner.** Its alpha version needs Commands v2, so it cannot be used together with v3.
+- **It does not solve maple-sim.** The drive needs another simulation, such as the `ModuleIOSim` of AdvantageKit's template.
+- **Only for simulation.** CTRE no longer supports its alpha versions, and each WPILib version needs its own Systemcore image
+  and Driver Station.
+- **It is temporary.** Libraries for the alpha do not work in the beta: the project must be imported again, and all of them
+  replaced.
+
+If we only want to test OpModes and the subsystem templates, the beta already has everything needed (Phoenix 6 and AdvantageKit).
+**What the alpha adds is following Choreo trajectories and, with its development version, PhotonVision.**
+
+**Move to the beta when** ChoreoLib is available for it, or when the kickoff version is released, whichever happens first. Do not
+start the season's robot on the alpha.
+
+### 1.3 Differences between alpha 8 and the beta
+
+This document and [`OPMODES_STRUCTURE.md`](OPMODES_STRUCTURE.md) use the names of the beta. In the alpha:
+
+| Beta                                                           | Alpha 8                                                                    |
+|----------------------------------------------------------------|----------------------------------------------------------------------------|
+| `disabledStart()`, `disabledEnd()`, `simulationStart()`        | `disabledInit()`, `disabledExit()`, `simulationInit()`                     |
+| `autonomousStart()`, `teleopStart()`... (without OpModes)      | `autonomousInit()`, `teleopInit()`...                                      |
+| `enabledPeriodic()` and OpMode listeners in `Robot`            | Do not exist                                                               |
+| `mechanism.idleUntil(condition)`                               | `mechanism.idle().until(condition).withAutomaticName()`                    |
+| Field origin at the center, +X toward the blue alliance        | Different. **Do not copy field positions to the beta without checking them** |
+| `Logger.getTimestampNanos()`                                   | `Logger.getTimestamp()`                                                    |
+| `LoggedNetworkNumber` removed. Use WPILib's `TunableDouble`    | Still available, so `LoggedTunableNumber` can wait                         |
+| `LoggedDashboardChooser` removed. Use WPILib's `Selectable`    | Already renamed to `LoggedNetworkChooser`                                  |
+
+The rest of the Commands v3 and OpMode methods used in both documents have the same names. The OpMode methods (`start()`,
+`end()`, `close()`) do not change either.
+
+### 1.4 Decision needed: PathPlanner or Choreo
+
+Our autos already follow Choreo trajectories, so ChoreoLib is the most direct
+replacement if PathPlanner has no v3 version by kickoff. Until its v3 commands are published, we can load a trajectory with
+`Choreo.loadTrajectory(...)` and follow it with our own command. The alternative is migrating to 2027 while staying on
+Commands v2, which is still supported, and moving to v3 later.
 
 ## 2. What changes
 
@@ -47,7 +86,7 @@ which is still supported, and moving to v3 later.
 | `.finallyDo { }`                                      | `.whenExited { }` (always) or `.whenCanceled { }`                        |
 | `.ignoringDisable(true)`                              | Does not exist. See 4.1                                                  |
 | `removeDefaultCommand()`                              | Not needed. See 4.2                                                      |
-| `CommandPS5Controller`                                | `CommandDualSenseController` (same button names)                         |
+| `CommandPS5Controller`                                | `CommandDualSenseController`. Same names, except `povUp()` -> `dpadUp()`... |
 
 **What does not change:** the IO layers do not use commands. `<Mechanism>IO.java`, `IOTalonFX` and `IOSim` can keep
 returning `Runnable`, so only `<Mechanism>Subsystem.kt` and the files above it need a commands migration.
@@ -169,11 +208,14 @@ The default command needs `Command.LOWEST_PRIORITY`; the targeting command keeps
 
 ### 3.5 `Robot.kt` and `RobotContainer.kt`
 
+This is the minimum change, keeping one teleop. To use the new OpModes instead, see [`OPMODES_STRUCTURE.md`](OPMODES_STRUCTURE.md).
+
 - `Scheduler.getDefault().run()` stays in `robotPeriodic()`.
 - `autonomousInit()` becomes `autonomousStart()`, `teleopInit()` becomes `teleopStart()`, and so on.
 - `robotInit()` was removed: its content goes in the constructor (`init`).
 - The autonomous command no longer has to be canceled in teleop: v3 cancels it when autonomous ends.
-- AdvantageKit beta 1 removes `LoggedDashboardChooser`, replaced by WPILib's `Selectable` / Tunables API.
+- AdvantageKit beta 1 removes `LoggedDashboardChooser` and `LoggedNetworkNumber` (used by `LoggedTunableNumber`), replaced by
+  WPILib's Tunables API: `Selectable` and `TunableDouble`.
 - `Test` mode is now `Utility`.
 
 ## 4. Behavior differences that will not show up as compile errors
@@ -208,30 +250,40 @@ and check every `while` in code review.
 
 ### 4.4 Other 2027 changes
 
-- The field origin is now at the **center of the field, with +X toward the blue alliance**. This affects `FieldConstants`,
+- **Beta only:** the field origin is now at the **center of the field, with +X toward the blue alliance**. This affects `FieldConstants`,
   boundaries, vision, trajectories and any alliance flipping.
 - `Rotation2d` getters return a wrapped angle.
 - `RobotController.getFPGATime()` is now `getMonotonicTime()` and returns nanoseconds instead of microseconds.
   Check every use: `VisionIOLimelight` (connection check and pose timestamps) and `PhoenixOdometryThread` (odometry
   timestamps). A leftover microsecond conversion would compile but give wrong times.
 - Mutable units were removed. The logged inputs already use `double`, but the IO implementations still have `MutAngle` and
-  `MutDistance` fields.
+  `MutDistance` fields, as do `DriveCommands` and `SysIdRoutines`.
 - Java 25 is required, which needs Kotlin 2.3.0 or newer (the project uses 2.1.0), and Gradle moves to version 9.
   Whether `kapt` still generates AdvantageKit's `AutoLogged` classes with that setup must be tested first.
 
 ## 5. Suggested order
 
-1. **Test the build.** In a new project, import the WPILib beta with Kotlin 2.3+, AdvantageKit and Phoenix 6, plus one
+### Stage 1: alpha 8, in simulation
+
+1. **Test the build.** In a new project, import WPILib alpha 8 with Kotlin 2.3+, AdvantageKit and Phoenix 6, plus one
    `@AutoLog` class. If this fails, nothing else matters yet.
-2. **Migrate one template**, `IntakeRollers`, with the new `CommandFactoryExtensions.kt`, and test it in simulation.
-3. **Decide about PathPlanner** (section 1).
-4. **Import this project** in a `2027` branch with WPILib's importer, which updates most package names. Temporarily remove
-   autos, PhotonVision and maple-sim if they still have no compatible version.
+2. **Migrate one template**, `IntakeRollers`, with the new `CommandFactoryExtensions.kt`.
+3. **Add the OpModes** "Match", "Testing" and "Do Nothing", and do the tests in section 8 of
+   [`OPMODES_STRUCTURE.md`](OPMODES_STRUCTURE.md), especially the duplicated bindings.
+4. **Import this project** in a `2027` branch with WPILib's importer, which updates most package names. Remove PathPlanner and
+   maple-sim, and use a simple drive simulation.
 5. **Migrate the rest:** Elevator and Joint, `Drive` and `DriveCommands`, `Vision`, `Superstructure`, `Robot` and
    `RobotContainer`, then the SysId utilities.
-6. **Review section 4** in simulation: disable and enable, change modes, and confirm that bindings, `periodic()` and default
-   commands still work.
-7. **Update `.claude/CLAUDE.md` and `.claude/AGENTS.md`**, so new subsystems are generated for v3.
+6. **Follow one Choreo trajectory** in simulation, and decide about PathPlanner (section 1.4).
+7. **Review section 4**: disable and enable, change modes, and confirm that bindings, `periodic()` and default commands still
+   work.
+
+### Stage 2: beta
+
+8. **Import the project again** with the beta, and replace every library with its beta version.
+9. **Apply the differences** in section 1.3. Check every field position, and replace `LoggedNetworkNumber`.
+10. **Repeat the tests** of stage 1, and only then try it on a Systemcore.
+11. **Update `.claude/CLAUDE.md` and `.claude/AGENTS.md`**, so new subsystems are generated for v3.
 
 ## Sources
 
@@ -240,10 +292,12 @@ and check every `while` in code review.
   [Mechanisms](https://docs.wpilib.org/en/latest/docs/software/commandbased/commands-v3/mechanisms.html),
   [Troubleshooting](https://docs.wpilib.org/en/latest/docs/software/commandbased/commands-v3/troubleshooting.html),
   [New for 2027](https://docs.wpilib.org/en/latest/docs/yearly-overview/yearly-changelog.html)
+- [WPILib 2027 alpha 8 release notes](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.0.0-alpha-8)
 - [WPILib 2027 beta 1 release notes](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.1-1.0-beta) and its
   [Commands v3 source](https://github.com/wpilibsuite/allwpilib/tree/v2027.1-1.0-beta/commandsv3)
 - [Vendor library compatibility](https://github.com/wpilibsuite/SystemcoreTesting)
 - [AdvantageKit: What's new in 2027](https://docs.advantagekit.org/whats-new)
 - [PathPlanner Commands v3 pull request](https://github.com/mjansen4857/pathplanner/pull/1183),
-  [Choreo Commands v3 pull request](https://github.com/SleipnirGroup/Choreo/pull/1548)
+  [Choreo Commands v3 pull request](https://github.com/SleipnirGroup/Choreo/pull/1548),
+  [maple-sim 2027 pull request](https://github.com/Shenzhen-Robotics-Alliance/maple-sim/pull/163)
 - [Kotlin 2.3.0: support for Java 25](https://kotlinlang.org/docs/whatsnew23.html)
