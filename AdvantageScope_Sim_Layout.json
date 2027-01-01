@@ -672,28 +672,7 @@
               "controller": [
                 {
                   "type": "mechanism",
-                  "logKey": "NT:/AdvantageKit/RealOutputs/Arm System/Motion/Measured Vectors",
-                  "logType": "Mechanism2d",
-                  "visible": true,
-                  "options": {}
-                },
-                {
-                  "type": "mechanism",
-                  "logKey": "NT:/AdvantageKit/RealOutputs/Arm System/Motion/Setpoint Vectors",
-                  "logType": "Mechanism2d",
-                  "visible": true,
-                  "options": {}
-                },
-                {
-                  "type": "mechanism",
-                  "logKey": "NT:/AdvantageKit/RealOutputs/Arm System/Vectors",
-                  "logType": "Mechanism2d",
-                  "visible": true,
-                  "options": {}
-                },
-                {
-                  "type": "mechanism",
-                  "logKey": "NT:/AdvantageKit/RealOutputs/Arm Visualization/Reef",
+                  "logKey": "NT:/AdvantageKit/RealOutputs/Arm Visualization",
                   "logType": "Mechanism2d",
                   "visible": true,
                   "options": {}

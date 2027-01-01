@@ -1,295 +1,284 @@
 package frc.tecdroid3354.systems
 
-import edu.wpi.first.math.geometry.Pose2d
-import edu.wpi.first.math.geometry.Pose3d
+import edu.wpi.first.math.MathUtil
 import edu.wpi.first.math.geometry.Rotation2d
+import edu.wpi.first.math.geometry.Transform2d
 import edu.wpi.first.math.geometry.Translation2d
+import edu.wpi.first.units.AngleUnit
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.Distance
+import edu.wpi.first.units.measure.LinearVelocity
+import edu.wpi.first.wpilibj.Alert
+import edu.wpi.first.wpilibj2.command.Command
+import edu.wpi.first.wpilibj2.command.SubsystemBase
 import frc.tecdroid3354.constants.ArmSystemConstants
-import frc.tecdroid3354.constants.ArmVisualization
+import frc.tecdroid3354.constants.RobotConstants
 import frc.tecdroid3354.constants.RobotDimensions
 import frc.tecdroid3354.constants.RobotTelemetry
 import frc.tecdroid3354.constants.RobotTransformations
-import frc.tecdroid3354.subsystems.vision.Vision
-import frc.tecdroid3354.subsystems.vision.VisionConstants
+import frc.tecdroid3354.constants.SubsystemsMotionTargets
+import frc.tecdroid3354.constants.SubsystemsMovementLimits
+import frc.tecdroid3354.utils.InstantCommand
+import frc.tecdroid3354.utils.controlProfiles.AngularMotionTargets
 import frc.tecdroid3354.utils.degrees
+import frc.tecdroid3354.utils.inches
 import frc.tecdroid3354.utils.meters
+import frc.tecdroid3354.utils.metersPerSecond
 import frc.tecdroid3354.utils.radians
-import frc.tecdroid3354.visualization.ArmCanvas
+import frc.tecdroid3354.utils.safety.MeasureLimits
+import frc.tecdroid3354.utils.seconds
 import org.littletonrobotics.junction.Logger
 import java.util.function.Supplier
+import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.atan2
 
-/** Where the position of the robot relative to the tag (T1) came from */
-enum class ArmPoseSource {
-    VISION,
-    ODOMETRY
+/** [pivotAngle] is measured from the horizontal, and [wristAngle] from the elevator (see [ArmSystemConstants.WRIST_ZERO]) */
+data class ArmPosition(val pivotAngle: Angle, val elevatorDisplacement: Distance, val wristAngle: Angle)
+
+/**
+ * Everywhere the arm can go. There are two types of targets:
+ * - Fixed: always the same [fixedPosition] of the mechanisms, wherever the robot is.
+ * - On the field: the inset (how far behind the tag the branch is), its height **from the floor**, as in the field drawings
+ *   (remember to properly configure [ArmSystemConstants.TAG_HEIGHT]), and the
+ *   [entranceAngle] (how much the game piece points below the horizontal). This example is the 2025 reef.
+ */
+enum class ArmTarget(val fixedPosition: ArmPosition?, branch: Translation2d?, val entranceAngle: Angle) {
+    // The hard stops of each mechanism. PLACEHOLDER: the wrist
+    HOME(ArmPosition(20.0.degrees, 0.0.inches, 135.0.degrees)),
+    // Waiting to go anywhere, with the elevator short enough to move the pivot. PLACEHOLDER
+    STOW(ArmPosition(45.0.degrees, ArmSystemConstants.ELEVATOR_TRAVEL_DISPLACEMENT, (-35.0).degrees)),
+    INTAKE(ArmPosition(30.0.degrees, 0.0.inches, 0.0.degrees)), // PLACEHOLDER
+
+    L1(0.1.meters, 22.5.inches, 15.0.degrees), // PLACEHOLDER: the manual does not have a point for L1
+    L2(1.625.inches, 31.875.inches, 35.0.degrees),
+    L3(1.625.inches, 47.625.inches, 35.0.degrees),
+    L4(1.125.inches, 72.0.inches, 30.0.degrees);
+
+    constructor(fixedPosition: ArmPosition) : this(fixedPosition, null, 0.0.degrees)
+    constructor(inset: Distance, height: Distance, entranceAngle: Angle) :
+            this(null, Translation2d(-abs(inset.meters), (height - ArmSystemConstants.TAG_HEIGHT).meters), entranceAngle)
+
+    /** (t) Where the game piece stops, a bit before the branch. From the center of the tag: X out of it, Y up. Null if fixed */
+    val endpoint: Translation2d? =
+        branch?.plus(Translation2d(ArmSystemConstants.BRANCH_TO_ENDPOINT.meters, Rotation2d(entranceAngle)))
 }
 
 /**
- * How far the chassis is from the position it is trying to reach in front of the tag. Whoever aligns the chassis (with vision,
- * or odometry as fallback) calculates and corrects these errors. The arm only reads them, to know when it is safe to move.
+ * Inverse kinematics of a pivot + elevator + wrist arm, explained in docs/INVERSE_KINEMATICS_3DOF.md. It does not move any motor: it
+ * only calculates the setpoints that the three subsystems must follow. **Not connected to the example robot**, which has no wrist.
  *
- * The arm corrects the distance by itself, since it calculates its position again on every loop. Therefore, it can start moving while
- * the robot is still approaching. It cannot correct the other two errors.
+ * The position of each [ArmTarget] is saved once, at startup. Those on the field are calculated for a robot at
+ * [ArmSystemConstants.IDEAL_DISTANCE] and at [ArmSystemConstants.FAR_DISTANCE]. The arm uses the ideal one, and if the robot is farther,
+ * vision corrects it continuously, but never outside those two.
  *
- * Only the size of each error matters here, not its sign.
+ * @param currentPosition Measured by the three subsystems.
+ * @param alignmentError How far the robot is from its ideal pose in front of the tag. X is the distance (positive if it is too far),
+ * and Y is lateral. Reported by whoever aligns the chassis.
+ * @param robotSpeed To ignore vision while the robot moves.
+ * @param tagDistance From the tag to the center of the robot, according to vision. Null if there is no tag.
  */
-data class ChassisAlignment(
-    val distanceError: Distance,
-    val lateralError: Distance,
-    val headingError: Angle,
-) {
-    /** True if the three errors are inside the tolerances of [ArmSystemConstants] */
-    val isAligned: Boolean =
-        distanceError.meters.absoluteValue <= ArmSystemConstants.DISTANCE_TOLERANCE.meters &&
-                lateralError.meters.absoluteValue <= ArmSystemConstants.LATERAL_TOLERANCE.meters &&
-                headingError.degrees.absoluteValue <= ArmSystemConstants.HEADING_TOLERANCE.degrees
-}
+class ArmSystem(private val currentPosition: Supplier<ArmPosition>, private val alignmentError: Supplier<Transform2d>,
+                private val robotSpeed: Supplier<LinearVelocity>, private val tagDistance: Supplier<Distance?>):
+    SubsystemBase(RobotTelemetry.ARM_SYSTEM_TAB) {
 
-/**
- * A point to reach, defined relative to an AprilTag. The tag must be vertical, not tilted.
- *
- * @param tagId The tag that is the origin of this target.
- * @param tagToEndpoint t in the document. X out of the tag, Y up. If the point is to one side of the tag, that is corrected by the
- * chassis, not by the arm.
- * @param entranceAngle Theta in the document. How much the game piece must point *below* the horizontal when it arrives.
- */
-data class ArmTarget(
-    val tagId: Int,
-    val tagToEndpoint: Translation2d,
-    val entranceAngle: Angle,
-)
+    private val idealPositions  : Map<ArmTarget, ArmPosition> = calculateAllPositions(ArmSystemConstants.IDEAL_DISTANCE)
+    private val farPositions    : Map<ArmTarget, ArmPosition> = calculateAllPositions(ArmSystemConstants.FAR_DISTANCE)
 
-/**
- * Every vector of docs/INVERSE_KINEMATICS_3DOF.md, before converting them to angles and displacements. X out of the tag, Y up.
- *
- * @param tagToRobot (T1) From the tag to the center of the robot, at floor level.
- * @param robotToPivot (T2) From the center of the robot to the pivot.
- * @param tagToEndpoint (t) From the tag to the point to reach.
- * @param wristToGamePiece (g) From the wrist to the game piece, which must arrive at the point to reach.
- * @param wristOffset From the direction of [wristToGamePiece] to the direction of [wrist].
- */
-data class ArmVectors(
-    val tagToRobot: Translation2d,
-    val robotToPivot: Translation2d,
-    val tagToEndpoint: Translation2d,
-    val wristToGamePiece: Translation2d,
-    val wristOffset: Angle,
-) {
-    /** (F) From the center of the robot to the point to reach */
-    val robotToEndpoint: Translation2d = tagToEndpoint - tagToRobot
+    private var driverRequest   : ArmTarget? = null                     // Null is idle: the arm stays wherever it is
+    private var armGoal         : ArmPosition? = null                   // Null if it is not safe to move
+    private var currentSetpoint : ArmPosition = currentPosition.get()
 
-    /** (r) From the pivot to the point to reach */
-    val pivotToEndpoint: Translation2d = tagToEndpoint - (tagToRobot + robotToPivot)
+    // Where the arm considers that the robot is. Different from the ideal one only while vision corrects it
+    private var correctedDistance : Distance = ArmSystemConstants.IDEAL_DISTANCE
 
-    /** (e) From the pivot to the wrist. This is the elevator. */
-    val pivotToWrist: Translation2d = pivotToEndpoint - wristToGamePiece
+    init {
+        val unsafeTargets = ArmTarget.entries.filter { !isSafe(idealPositions.getValue(it)) || !isSafe(farPositions.getValue(it)) }
+        Alert("The arm cannot reach $unsafeTargets", Alert.AlertType.kError).set(unsafeTargets.isNotEmpty())
+    }
+
+    override fun periodic() {
+        updateSetpoint()
+
+        Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Target", driverRequest?.name ?: "Idle")
+        Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Is Holding", armGoal == null)
+        Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Is Corrected With Vision", isCorrected())
+        Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Corrected Distance (m)", correctedDistance.meters)
+        Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Is At Target", isAtTarget())
+        Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Pivot Setpoint (deg)", currentSetpoint.pivotAngle.degrees)
+        Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Elevator Setpoint (in)", currentSetpoint.elevatorDisplacement.inches)
+        Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Wrist Setpoint (deg)", currentSetpoint.wristAngle.degrees)
+    }
+
+    // --------------- ---------- --------------- //
+    // --------------- KINEMATICS --------------- //
+    // --------------- ---------- --------------- //
 
     /**
-     * (w) Where the wrist points, from its axis. It has the same length as [wristToGamePiece], since only its direction is used. The
-     * offset is negated because the angles of the arm grow from the front of the robot upwards, which is clockwise in these axes.
-     */
-    val wrist: Translation2d = wristToGamePiece.rotateBy(Rotation2d(wristOffset).unaryMinus())
-}
-
-/**
- * What each mechanism must do to reach an [ArmTarget]. Check [isSafeToMove] before using it: the values are **not** clamped, and
- * clamping only one mechanism moves the game piece to a different point.
- *
- * This is only the final position. To move there in a safe order, give it to [ArmMotionPlanner].
- *
- * The angles are measured from the horizontal: 0 degrees to the front of the robot, 90 degrees up, and 180 degrees to the back.
- *
- * @param vectors Where the angles and displacement come from. If the arm moves wrong but these are right, look for the mistake in how the
- * mechanisms are commanded.
- * @param pivotAngle Direction of the elevator (e).
- * @param elevatorDisplacement How much the elevator extends from its minimum length.
- * @param gamePieceAngle Direction of the game piece (g). It is always the entrance angle, but negative.
- * @param wristAngle Direction of the wrist (w), which is [gamePieceAngle] plus the offset. It does not depend on the pivot.
- * @param source Where the position of the robot came from.
- * @param isChassisAligned If the errors that the chassis reported allow the arm to move.
- */
-data class ArmSolution(
-    val vectors: ArmVectors,
-    val pivotAngle: Angle,
-    val elevatorDisplacement: Distance,
-    val gamePieceAngle: Angle,
-    val wristAngle: Angle,
-    val source: ArmPoseSource,
-    val isChassisAligned: Boolean,
-) {
-    /** The same solution, with the wrist relative to the elevator */
-    val position: ArmPosition = ArmPosition.fromHorizontalWrist(pivotAngle, elevatorDisplacement, wristAngle)
-
-    /**
-     * The wrist relative to the elevator, measured from [ArmSystemConstants.WRIST_ZERO]. This is what an encoder mounted at the end of
-     * the elevator measures, and what the hard stops of the wrist limit.
+     * Converts a target on the field to what each mechanism must do. The names of the vectors are those of the document.
      *
-     * **Use this one if the motor of the wrist is mounted on the elevator**, and [wristAngle] only if something keeps the wrist
-     * level when the pivot moves, or if its sensor measures from the horizontal.
+     * @param distance From the tag to the center of the robot.
      */
-    val wristAngleFromElevator: Angle = position.wristAngleFromElevator
+    fun calculatePosition(target: ArmTarget, distance: Distance): ArmPosition {
+        val tagToEndpoint = requireNotNull(target.endpoint) { "$target is a fixed target" }                         // t
+        val tagToPivot = getTagToRobot(distance) + RobotTransformations.ROBOT_TO_PIVOT_IN_TAG_AXES                  // T1 + T2
+        val wristToGamePiece =
+            Translation2d(-RobotDimensions.WRIST_TO_GAME_PIECE_LENGTH.meters, Rotation2d(target.entranceAngle))     // g
+        val pivotToWrist = tagToEndpoint - tagToPivot - wristToGamePiece                                            // e = r - g
 
-    /** True if each mechanism can get there, according to its own limits */
-    val isReachable: Boolean = position.isWithinLimits
+        val pivotAngle = atan2(pivotToWrist.y, -pivotToWrist.x).radians // X is negated because the robot faces the tag
+        val wristAngle = ArmSystemConstants.WRIST_OFFSET - target.entranceAngle - pivotAngle - ArmSystemConstants.WRIST_ZERO
 
-    /** The limitations between mechanisms that this solution breaks, defined in [ArmSystemConstants.COLLISION_RULES] */
-    val brokenRules: List<ArmRule> = position.getBrokenRules()
+        return ArmPosition(pivotAngle, pivotToWrist.norm.meters - RobotDimensions.ELEVATOR_MINIMUM_LENGTH,
+            MathUtil.angleModulus(wristAngle.radians).radians)
+    }
 
-    /** True if the chassis is close enough to its position, and the arm can reach the target from there without colliding with the robot */
-    val isSafeToMove: Boolean = isChassisAligned && isReachable && brokenRules.isEmpty()
-}
+    private fun calculateAllPositions(distance: Distance): Map<ArmTarget, ArmPosition> =
+        ArmTarget.entries.associateWith { it.fixedPosition ?: calculatePosition(it, distance) }
 
-/**
- * Inverse kinematics for an arm with 3 joints in the same vertical plane: a pivot fixed to the robot, an elevator attached to
- * the pivot, and a wrist at the end of the elevator. The complete explanation is in docs/INVERSE_KINEMATICS_3DOF.md.
- *
- * **This system is not connected to the example robot**, which has no wrist. It only calculates and decides if it is safe to
- * move: it does not move the arm or the chassis. The math was tested numerically, but never with a real mechanism.
- *
- * It uses vision first. If the tag of the target is not available, it uses odometry instead. Both only provide the position of
- * the robot relative to the tag, so everything after that is the same.
- *
- * @param vision To read the position of the robot relative to a tag.
- * @param robotPose The pose of the odometry, only for the fallback.
- * @param chassisAlignment The errors reported by whoever aligns the chassis. Null when it is not aligning: the arm will not move.
- */
-class ArmSystem(private val vision: Vision, private val robotPose: Supplier<Pose2d>,
-                private val chassisAlignment: Supplier<ChassisAlignment?>) {
+    /** (T1) The center of the robot is at floor level, below the tag */
+    fun getTagToRobot(distance: Distance): Translation2d = Translation2d(distance.meters, -ArmSystemConstants.TAG_HEIGHT.meters)
 
-    /**
-     * Calculates and logs what the arm must do to reach [target] from the current position of the robot. Call it once per loop.
-     *
-     * @param wristOffset From the direction of the game piece to the direction of the wrist. Null, the default, is 0 degrees: the game
-     * piece comes out in the same direction as the wrist. The one of the robot is [ArmSystemConstants.WRIST_OFFSET].
-     * @return The solution, or null if the tag does not exist in this field.
-     */
-    fun solve(target: ArmTarget, wristOffset: Angle? = null): ArmSolution? {
-        val fieldToTag = VisionConstants.aprilTagLayout.getTagPose(target.tagId).orElse(null) ?: return null
+    private fun isSafe(position: ArmPosition): Boolean =
+        position.pivotAngle in SubsystemsMovementLimits.JOINT_POSITION_LIMITS &&
+                position.elevatorDisplacement in SubsystemsMovementLimits.ELEVATOR_DISPLACEMENT_LIMITS &&
+                position.wristAngle in getWristLimits(position.pivotAngle)
 
-        val visionTagToRobot = getVisionTagToRobot(target.tagId)
-        val odometryTagToRobot = getOdometryTagToRobot(fieldToTag)
+    /** With a low pivot, the wrist could hit the floor or the robot */
+    private fun getWristLimits(pivotAngle: Angle): MeasureLimits<AngleUnit> =
+        if (pivotAngle <= ArmSystemConstants.LOW_PIVOT_ANGLE) ArmSystemConstants.LOW_PIVOT_WRIST_LIMITS
+        else ArmSystemConstants.WRIST_POSITION_LIMITS
 
-        val solution = solve(
-            target = target,
-            tagToRobot = visionTagToRobot ?: odometryTagToRobot,
-            source = if (visionTagToRobot != null) ArmPoseSource.VISION else ArmPoseSource.ODOMETRY,
-            chassisAlignment = chassisAlignment.get(),
-            wristOffset = wristOffset,
+    // --------------- -------- --------------- //
+    // --------------- MOVEMENT --------------- //
+    // --------------- -------- --------------- //
+
+    /** Where the arm should end, or null if it must hold its position */
+    private fun getGoal(): ArmPosition? {
+        val target = driverRequest ?: return null
+        val idealPosition = idealPositions.getValue(target).takeIf { isSafe(it) }
+        if (target.fixedPosition != null) return idealPosition
+
+        val error = alignmentError.get()
+
+        // The arm cannot correct these errors, only the chassis can
+        if (error.y.absoluteValue > ArmSystemConstants.LATERAL_TOLERANCE.meters ||
+            error.rotation.degrees.absoluteValue > ArmSystemConstants.HEADING_TOLERANCE.degrees) return null
+
+        // After a correction, half of the tolerance prevents changing back and forth when the error is close to the limit
+        val tolerance = ArmSystemConstants.DISTANCE_TOLERANCE.meters / if (isCorrected()) 2.0 else 1.0
+
+        if (error.x.absoluteValue <= tolerance) {
+            moveCorrectedDistance(ArmSystemConstants.IDEAL_DISTANCE)
+        } else if (robotSpeed.get() > ArmSystemConstants.MAXIMUM_VISION_SPEED) {
+            // If the arm already left its fixed position, holding while the robot approaches would push it against the field
+            if (armGoal == null && !isExtended()) return null
+            correctedDistance = ArmSystemConstants.IDEAL_DISTANCE
+        } else {
+            val visionDistance = tagDistance.get()?.takeIf { isBetweenSavedPositions(target, calculatePosition(target, it)) }
+            if (visionDistance != null) moveCorrectedDistance(visionDistance)
+            else if (!isCorrected()) return null // Otherwise, a bad reading is ignored and the last correction stays
+        }
+        return if (isCorrected()) calculatePosition(target, correctedDistance).takeIf { isSafe(it) } else idealPosition
+    }
+
+    /** Rejects bad readings. From farther away, the pivot is lower, the elevator longer, and the wrist higher. */
+    private fun isBetweenSavedPositions(target: ArmTarget, position: ArmPosition): Boolean {
+        val ideal = idealPositions.getValue(target)
+        val far = farPositions.getValue(target)
+
+        return position.pivotAngle in far.pivotAngle..ideal.pivotAngle &&
+                position.elevatorDisplacement in ideal.elevatorDisplacement..far.elevatorDisplacement &&
+                position.wristAngle in ideal.wristAngle..far.wristAngle
+    }
+
+    /** Never faster than the robot can move while vision is used, so a bad reading between the saved positions does not swing the arm */
+    private fun moveCorrectedDistance(newDistance: Distance) {
+        val maximumChange = ArmSystemConstants.MAXIMUM_VISION_SPEED.metersPerSecond * RobotConstants.LOOP_TIME.seconds
+        val change = newDistance.meters - correctedDistance.meters
+        correctedDistance = if (change.absoluteValue <= maximumChange) newDistance
+        else (correctedDistance.meters + change.coerceIn(-maximumChange, maximumChange)).meters
+    }
+
+    private fun isCorrected(): Boolean = correctedDistance != ArmSystemConstants.IDEAL_DISTANCE
+
+    /** Decides which mechanisms can move on this loop. The others stay at their last setpoint. */
+    private fun updateSetpoint() {
+        val current = currentPosition.get()
+        val newGoal = getGoal()
+        if (newGoal == null && armGoal != null) currentSetpoint = current // Everything stops
+        armGoal = newGoal
+        if (newGoal == null) return
+
+        val travel = ArmSystemConstants.ELEVATOR_TRAVEL_DISPLACEMENT.meters
+        val goalDisplacement = newGoal.elevatorDisplacement.meters
+        val wristLimits = getWristLimits(minOf(current.pivotAngle.degrees, newGoal.pivotAngle.degrees).degrees)
+
+        val isPivotClose = isNear(newGoal.pivotAngle, current.pivotAngle, ArmSystemConstants.SMALL_PIVOT_MOVEMENT)
+        val isRetracted = current.elevatorDisplacement.meters <=
+                maxOf(goalDisplacement, travel) + ArmSystemConstants.ELEVATOR_TOLERANCE.meters
+        val isWristSafe = current.wristAngle >= wristLimits.minimum - ArmSystemConstants.WRIST_TOLERANCE
+
+        currentSetpoint = ArmPosition(
+            // To a shorter extension, the elevator retracts first
+            if (isWristSafe && (isRetracted || isPivotClose)) newGoal.pivotAngle else currentSetpoint.pivotAngle,
+            // To a longer extension, the pivot moves first
+            if (isPivotClose) newGoal.elevatorDisplacement
+            else minOf(goalDisplacement, maxOf(currentSetpoint.elevatorDisplacement.meters, travel)).meters,
+            wristLimits.coerceIn(newGoal.wristAngle) as Angle,
         )
-
-        // If these two are very different, do not trust the solution when the source changes
-        visionTagToRobot?.let { Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Tag To Robot/Vision", it) }
-        Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Tag To Robot/Odometry", odometryTagToRobot)
-        log(solution)
-
-        return solution
     }
 
-    /**
-     * T1 according to vision: X out of the tag, Y up.
-     *
-     * @return null if the tag is not the main target of any camera, is too far, or has no 3D position.
-     */
-    private fun getVisionTagToRobot(tagId: Int): Translation2d? {
-        val observation = vision.getLocalTagObservation(tagId).orElse(null) ?: return null
-        val botPose = observation.botPoseTargetSpace()
+    private fun isExtended(): Boolean = currentPosition.get().elevatorDisplacement >
+            ArmSystemConstants.ELEVATOR_TRAVEL_DISPLACEMENT + ArmSystemConstants.ELEVATOR_TOLERANCE
 
-        // The cameras report an empty pose when they see the tag but could not calculate a 3D position
-        if (botPose.translation.norm < MINIMUM_VALID_DISTANCE_METERS) return null
-        if (observation.distanceMeters() > ArmSystemConstants.MAXIMUM_VISION_DISTANCE.meters) return null
+    private fun isNear(first: Angle, second: Angle, tolerance: Angle): Boolean =
+        (first.degrees - second.degrees).absoluteValue <= tolerance.degrees
 
-        // Limelight's target space is X right, Y down, Z out of the tag
-        return Translation2d(botPose.z, -botPose.y)
+    // --------------- -------- --------------- //
+    // --------------- COMMANDS --------------- //
+    // --------------- -------- --------------- //
+
+    /** Goes to [newTarget]. Those on the field wait for the chassis to be aligned. Use [ArmTarget.STOW] before driving away from them. */
+    fun setTarget(newTarget: ArmTarget): Command = changeTarget(newTarget)
+
+    /** Does nothing: the arm stops and stays wherever it is */
+    fun setIdle(): Command = changeTarget(null)
+
+    private fun changeTarget(newTarget: ArmTarget?): Command {
+        return Runnable {
+            if (driverRequest?.fixedPosition != null) armGoal = null // It did not start to move towards the field yet
+            driverRequest = newTarget
+            currentSetpoint = currentPosition.get()
+            if (newTarget?.endpoint == null) correctedDistance = ArmSystemConstants.IDEAL_DISTANCE
+            updateSetpoint() // So that the subsystems do not receive the previous setpoint
+        }.InstantCommand(this)
     }
 
-    /** T1 according to odometry: X out of the tag, Y up */
-    private fun getOdometryTagToRobot(fieldToTag: Pose3d): Translation2d {
-        val tagToRobot = Pose3d(robotPose.get()).relativeTo(fieldToTag) // X out of the tag, Z up
-        return Translation2d(tagToRobot.x, tagToRobot.z)
-    }
+    fun getTarget(): ArmTarget? = driverRequest
 
-    companion object {
-        private const val MINIMUM_VALID_DISTANCE_METERS: Double = 1e-6
-        private val canvas = ArmCanvas("${RobotTelemetry.ARM_SYSTEM_TAB}/Vectors")
+    /** What the subsystems must follow on this loop. The wrist is relative to the elevator, like a motor mounted on it. */
+    fun getCurrentSetpoint(): ArmPosition = currentSetpoint
 
-        /**
-         * Only the math, without sensors. The names in parentheses are those of the document. It assumes that the robot faces the
-         * tag, which [ArmSolution.isSafeToMove] guarantees within the tolerances.
-         *
-         * @param tagToRobot (T1) From the tag to the center of the robot at floor level. X out of the tag, Y up.
-         * @param chassisAlignment The report of the chassis, or null if there is none.
-         * @param wristOffset From the direction of the game piece to the direction of the wrist. Null, the default, is 0 degrees.
-         */
-        fun solve(target: ArmTarget, tagToRobot: Translation2d, source: ArmPoseSource,
-                  chassisAlignment: ChassisAlignment?, wristOffset: Angle? = null): ArmSolution {
-            val vectors = ArmVectors(
-                tagToRobot = tagToRobot,
-                robotToPivot = RobotTransformations.ROBOT_TO_PIVOT_IN_TAG_AXES,
-                tagToEndpoint = target.tagToEndpoint,
-                // (g) = (x, y) - (x + |g|cos, y + |g|sin), where x and y cancel out
-                wristToGamePiece = Translation2d(
-                    RobotDimensions.WRIST_TO_GAME_PIECE_LENGTH.meters, Rotation2d(target.entranceAngle)
-                ).unaryMinus(),
-                wristOffset = wristOffset ?: 0.0.degrees,
-            )
+    /** Use it instead of the wrist's setpoint **only** if its sensor measures from the horizontal, or if something keeps it level */
+    fun getHorizontalWristSetpoint(): Angle =
+        currentSetpoint.wristAngle + currentPosition.get().pivotAngle + ArmSystemConstants.WRIST_ZERO
 
-            return ArmSolution(
-                vectors = vectors,
-                pivotAngle = angleFromHorizontal(vectors.pivotToWrist),
-                elevatorDisplacement = (vectors.pivotToWrist.norm - RobotDimensions.ELEVATOR_MINIMUM_LENGTH.meters).meters,
-                gamePieceAngle = angleFromHorizontal(vectors.wristToGamePiece),
-                wristAngle = angleFromHorizontal(vectors.wrist),
-                source = source,
-                isChassisAligned = chassisAlignment?.isAligned ?: false,
-            )
-        }
+    /** For a pivot with dynamic Motion Magic. It is slower with the elevator extended. */
+    fun getPivotMotionTargets(): AngularMotionTargets =
+        if (isExtended()) ArmSystemConstants.EXTENDED_PIVOT_MOTION_TARGETS
+        else SubsystemsMotionTargets.JOINT_PRIMARY_MOTION_TARGETS
 
-        /** Logs the values of [solution] and draws its vectors. The [solve] that uses the sensors already calls it. */
-        fun log(solution: ArmSolution) {
-            Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Source", solution.source)
-            Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Pivot Angle (deg)", solution.pivotAngle.degrees)
-            Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Elevator Displacement (m)", solution.elevatorDisplacement.meters)
-            Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Game Piece Angle (deg)", solution.gamePieceAngle.degrees)
-            Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Wrist Angle (deg)", solution.wristAngle.degrees)
-            Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Wrist Angle From Elevator (deg)",
-                solution.wristAngleFromElevator.degrees)
-            Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Is Chassis Aligned", solution.isChassisAligned)
-            Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Is Reachable", solution.isReachable)
-            Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Broken Rules", solution.brokenRules.joinToString { it.name })
-            Logger.recordOutput("${RobotTelemetry.ARM_SYSTEM_TAB}/Is Safe To Move", solution.isSafeToMove)
-            drawVectors(solution.vectors)
-        }
+    fun isAtTarget(): Boolean {
+        val goal = armGoal ?: return false
+        val current = currentPosition.get()
+        val robotDistance = ArmSystemConstants.IDEAL_DISTANCE.meters + alignmentError.get().x
+        val isDistanceCorrect = driverRequest?.fixedPosition != null ||
+                (correctedDistance.meters - robotDistance).absoluteValue <= ArmSystemConstants.DISTANCE_TOLERANCE.meters
 
-        /** Hides the last solution. Call it when there is no target, or AdvantageScope will keep showing an old solution. */
-        fun hideVectors() {
-            canvas.hide()
-            canvas.log()
-        }
-
-        /** Only uses the vectors, never the angles, so that a mistake in the conventions of a mechanism does not change the drawing */
-        private fun drawVectors(vectors: ArmVectors) {
-            ArmCanvas.moveRobot(vectors.tagToRobot)
-            val robot = ArmCanvas.robot
-            val tag = robot - vectors.tagToRobot
-            val pivot = robot + vectors.robotToPivot
-            val wrist = pivot + vectors.pivotToWrist
-
-            canvas.drawVector("T1", tag, vectors.tagToRobot, ArmVisualization.KNOWN_VECTORS_COLOR)
-            canvas.drawVector("T2", robot, vectors.robotToPivot, ArmVisualization.KNOWN_VECTORS_COLOR)
-            canvas.drawVector("t", tag, vectors.tagToEndpoint, ArmVisualization.KNOWN_VECTORS_COLOR)
-            canvas.drawVector("F", robot, vectors.robotToEndpoint, ArmVisualization.F_AND_G_COLOR)
-            canvas.drawVector("r", pivot, vectors.pivotToEndpoint, ArmVisualization.R_COLOR)
-            canvas.drawVector("e", pivot, vectors.pivotToWrist, ArmVisualization.E_COLOR, ArmVisualization.THICK_LINE)
-            canvas.drawVector("g", wrist, vectors.wristToGamePiece, ArmVisualization.F_AND_G_COLOR, ArmVisualization.THICK_LINE)
-            canvas.drawVector("w", wrist, vectors.wrist, ArmVisualization.W_COLOR, ArmVisualization.THICK_LINE)
-            canvas.log()
-        }
-
-        /** 0 degrees to the front of the robot (against the X axis) and 90 degrees up */
-        private fun angleFromHorizontal(vector: Translation2d): Angle = atan2(vector.y, -vector.x).radians
+        return isDistanceCorrect && isNear(goal.pivotAngle, current.pivotAngle, ArmSystemConstants.PIVOT_TOLERANCE) &&
+                isNear(goal.wristAngle, current.wristAngle, ArmSystemConstants.WRIST_TOLERANCE) &&
+                (goal.elevatorDisplacement - current.elevatorDisplacement).meters.absoluteValue <=
+                ArmSystemConstants.ELEVATOR_TOLERANCE.meters
     }
 }

@@ -311,8 +311,8 @@ Run `simulateJava`, choose a mode in the Sim GUI and connect AdvantageScope to t
 - **Velocity vectors:** drag `Vector_Speeds/Field_Speed` (total velocity), `Vector_Velocities/Radial/HUB` or
   `Vector_Velocities/Tangential/HUB` to a 2D or 3D field, and set their type to **Trajectory** to see them as arrows.
   AdvantageScope may choose another type at first. 1 meter in the field is 1 m/s.
-- **Arm example:** keys 1 to 7 move the drawing of an arm in front of the 2025 reef, without moving any subsystem.
-  [How to see it](docs/INVERSE_KINEMATICS_3DOF.md#example-the-2025-reef).
+- **Arm example:** the number keys move the drawing of an arm in front of the 2025 reef, without moving any subsystem.
+  [How to see it](docs/INVERSE_KINEMATICS_3DOF.md#4-example-the-2025-reef).
 - **Reset:** every time you disable, the robot returns to (3, 3) and the field resets.
 
 Simulation is good for finding logic, unit and direction mistakes. It does **not** replace tuning on the real robot.

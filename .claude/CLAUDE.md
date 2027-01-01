@@ -6,6 +6,32 @@ When asked to generate a commit, **only write the commit message** and show it t
 `git add`, `git commit` or any other command that changes git. You may ask whether it is ready to commit, and commit only
 after the user says yes. Never push unless explicitly asked.
 
+# Code Style
+
+All new code must look like the rest of the project. **Before writing, read the existing code closest to what you need and copy its
+structure**, names, comments and section headers:
+
+| You are writing                     | Follow                                                                      |
+|-------------------------------------|-----------------------------------------------------------------------------|
+| A mechanism with motors             | The templates (next section)                                                |
+| Logic between several subsystems    | `systems/Superstructure.kt`                                                 |
+| A system that only calculates       | `systems/ArmSystem.kt`: `Supplier`s in, `Command`s and getters out          |
+| A visualization                     | `RobotVisualizer.kt`                                                        |
+| A constant                          | The existing `object`s in `constants/`, with aligned types                   |
+
+If nothing in the project applies, **Keep It Stupid and Simple (KISS)**:
+
+- **One feature, one file.** The 5-file structure is only for subsystems with an IO layer. Do not imitate it for anything else.
+- **The control path must be easy to follow**: from the button to the setpoint, without jumping between classes that call each other.
+- **Do not create a class, enum, interface or parameter for a single use.** First use a WPILib type (`Transform2d`, `Translation2d`), a
+  `Supplier`, a constant or a private method.
+- **Only write what was asked.** No options, layers or cases for the future.
+- **Calculate once what does not change**, and save it. Do not depend on a noisy sensor giving the same answer on every loop.
+- **Short comments**, that explain why and not what. Long explanations go in `docs/`.
+
+Before finishing, read your change again and remove everything that can be removed. If it is much longer than similar code in the
+project, simplify it.
+
 # Generating Subsystems from Templates
 
 `AGENTS.md` (imported above) covers the architecture and the utility API. This file covers how to turn a template into a

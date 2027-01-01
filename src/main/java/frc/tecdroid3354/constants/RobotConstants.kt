@@ -9,6 +9,7 @@ import edu.wpi.first.math.geometry.Translation3d
 import edu.wpi.first.units.AngleUnit
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.Distance
+import edu.wpi.first.units.measure.LinearVelocity
 import edu.wpi.first.units.measure.Mass
 import edu.wpi.first.units.measure.MomentOfInertia
 import edu.wpi.first.units.measure.Temperature
@@ -17,7 +18,6 @@ import edu.wpi.first.wpilibj.DriverStation
 import edu.wpi.first.wpilibj.RobotBase
 import edu.wpi.first.wpilibj.util.Color
 import edu.wpi.first.wpilibj.util.Color8Bit
-import frc.tecdroid3354.systems.ArmRule
 import frc.tecdroid3354.utils.controlProfiles.AngularMotionTargets
 import frc.tecdroid3354.utils.degrees
 import frc.tecdroid3354.utils.degreesCelsius
@@ -26,6 +26,7 @@ import frc.tecdroid3354.utils.inches
 import frc.tecdroid3354.utils.kilogramSquareMeters
 import frc.tecdroid3354.utils.kilograms
 import frc.tecdroid3354.utils.meters
+import frc.tecdroid3354.utils.metersPerSecond
 import frc.tecdroid3354.utils.milliseconds
 import frc.tecdroid3354.utils.safety.MeasureLimits
 import frc.tecdroid3354.utils.seconds
@@ -114,57 +115,43 @@ object RobotTransformations {
 }
 
 /**
- * Only for [frc.tecdroid3354.systems.ArmSystem], the inverse kinematics of a pivot + elevator + wrist arm. It is not
- * connected to the example robot. The math is explained in docs/INVERSE_KINEMATICS_3DOF.md.
- *
- * The pivot and elevator reuse [RobotDimensions] and [SubsystemsMovementLimits], to match what their motors can do.
+ * Only for [frc.tecdroid3354.systems.ArmSystem], which is not connected to the example robot. Explained in
+ * docs/INVERSE_KINEMATICS_3DOF.md. The pivot and elevator use the limits in [SubsystemsMovementLimits].
  */
 object ArmSystemConstants {
-    // From the direction in which the game piece comes out (g) to the direction of the wrist (w). In the 2025 robot, the CORAL came out
-    // from the side opposite to the wrist. Give it to the solver, which uses 0 degrees by default.
+    // From the direction of the game piece to the direction of the wrist. In 2025, the CORAL came out from the opposite side
     val WRIST_OFFSET                    : Angle = 180.0.degrees
-
-    // Where the wrist (w) points when its sensor reads 0 degrees, relative to the elevator. In the 2025 robot, perpendicular to it, towards
-    // the back of the robot, so the game piece came out to the front. If WRIST_OFFSET is 0, this would probably be -90 degrees.
+    // Where the wrist points when its sensor reads 0 degrees, relative to the elevator. In 2025, perpendicular to it, towards the back
     val WRIST_ZERO                      : Angle = 90.0.degrees
 
-    // Measured from WRIST_ZERO, NOT from the horizontal
-    val WRIST_POSITION_LIMITS           : MeasureLimits<AngleUnit> =
-        MeasureLimits((-75.0).degrees .. 135.0.degrees)                     // PLACEHOLDER: the minimum is approximately the one of 2025
+    // Measured from WRIST_ZERO. With the pivot below LOW_PIVOT_ANGLE, the wrist could hit the floor or the robot
+    val WRIST_POSITION_LIMITS           : MeasureLimits<AngleUnit> = MeasureLimits((-75.0).degrees .. 135.0.degrees) // PLACEHOLDER
+    val LOW_PIVOT_WRIST_LIMITS          : MeasureLimits<AngleUnit> = MeasureLimits((-30.0).degrees .. 135.0.degrees) // PLACEHOLDER
+    val LOW_PIVOT_ANGLE                 : Angle = 35.0.degrees              // PLACEHOLDER
 
-    // Limitations between mechanisms. Add one for each collision that the individual limits cannot prevent.
-    val COLLISION_RULES                 : List<ArmRule> = listOf(
-        // PLACEHOLDER: approximate values of the 2025 robot, measure them again
-        ArmRule("Wrist hits the floor or robot with a low pivot",
-            pivotRange = MeasureLimits(20.0.degrees .. 35.0.degrees),
-            wristLimits = MeasureLimits((-30.0).degrees .. 135.0.degrees)),
-    )
+    val TAG_HEIGHT                      : Distance = 12.125.inches          // From the floor to the center of the tag. 2025 reef
 
-    // Order of the movement, used by ArmMotionPlanner
-    val ELEVATOR_TRAVEL_DISPLACEMENT    : Distance = 10.0.inches            // PLACEHOLDER: maximum while the chassis may move
+    // From the tag to the center of the robot: where the chassis must stop, and the farthest place from where the arm can correct
+    val IDEAL_DISTANCE                  : Distance = 0.8.meters             // PLACEHOLDER
+    val FAR_DISTANCE                    : Distance = 1.0.meters             // PLACEHOLDER
+    val BRANCH_TO_ENDPOINT              : Distance = 0.15.meters            // So that the end effector does not get stuck in the branch
+
+    // Beyond the distance tolerance, the arm corrects its position with vision. It cannot correct the other two errors
+    val DISTANCE_TOLERANCE              : Distance = 0.03.meters            // PLACEHOLDER
+    val LATERAL_TOLERANCE               : Distance = 0.03.meters            // PLACEHOLDER
+    val HEADING_TOLERANCE               : Angle = 1.0.degrees               // PLACEHOLDER
+    val MAXIMUM_VISION_SPEED            : LinearVelocity = 0.3.metersPerSecond  // PLACEHOLDER: faster than this, vision is ignored
+
+    // Order of the movements
+    val ELEVATOR_TRAVEL_DISPLACEMENT    : Distance = 10.0.inches            // PLACEHOLDER: safe to move the pivot below this
     val SMALL_PIVOT_MOVEMENT            : Angle = 5.0.degrees               // PLACEHOLDER: allowed while the elevator moves
+    val EXTENDED_PIVOT_MOTION_TARGETS   : AngularMotionTargets =            // PLACEHOLDER: half the speed of the primary ones
+        AngularMotionTargets(45.0.degreesPerSecond, 0.1.seconds, 0.1.seconds)
 
-    // Speed of the pivot with the elevator beyond ELEVATOR_TRAVEL_DISPLACEMENT, since the arm is more fragile.
-    // PLACEHOLDER: half the speed of JOINT_PRIMARY_MOTION_TARGETS
-    val EXTENDED_PIVOT_MOTION_TARGETS   : AngularMotionTargets = AngularMotionTargets(45.0.degreesPerSecond, 0.1.seconds, 0.1.seconds)
-
-    // To consider that each mechanism arrived. They must be larger than the error that the real mechanism has when it stops.
+    // To consider that each mechanism arrived. They must be larger than the error with which the real one stops
     val PIVOT_TOLERANCE                 : Angle = 1.5.degrees               // PLACEHOLDER
     val ELEVATOR_TOLERANCE              : Distance = 0.02.meters            // PLACEHOLDER
     val WRIST_TOLERANCE                 : Angle = 2.0.degrees               // PLACEHOLDER
-
-    // Vision readings of a single tag get noisy with distance. Beyond this one, odometry is used.
-    val MAXIMUM_VISION_DISTANCE         : Distance = 2.0.meters             // PLACEHOLDER: test with the real cameras
-
-    // The arm waits until the errors reported by the chassis are inside these tolerances. The arm corrects the distance by itself, so
-    // that one is only how early it can start to move while the robot approaches. It cannot correct the other two.
-    val DISTANCE_TOLERANCE              : Distance = 0.4.meters             // PLACEHOLDER: test with the real robot
-    val LATERAL_TOLERANCE               : Distance = 0.03.meters            // PLACEHOLDER: depends on the end effector
-    val HEADING_TOLERANCE               : Angle = 1.0.degrees               // PLACEHOLDER: 1 degree is ~2 cm at 1.1 m of reach
-
-    // Example of a target. X out of the tag, Y up
-    val EXAMPLE_TAG_TO_ENDPOINT         : Translation2d = Translation2d(0.1, 0.8)   // PLACEHOLDER: t, from field drawings
-    val EXAMPLE_ENTRANCE_ANGLE          : Angle = 35.0.degrees                      // PLACEHOLDER: theta, from field drawings
 }
 
 /**
@@ -225,27 +212,38 @@ object RobotVisualization {
     val VELOCITY_VECTORS_HEIGHT                             : Distance = 0.5.meters
 }
 
-/**
- * To draw the vectors of [frc.tecdroid3354.systems.ArmSystem] in AdvantageScope, through [frc.tecdroid3354.visualization.ArmCanvas].
- * The colors are the same as in the original drawing, included in docs/INVERSE_KINEMATICS_3DOF.md.
- */
+/** Only for [frc.tecdroid3354.visualization.ArmVisualizer], the example of the arm in simulation. It does not affect the arm */
 object ArmVisualization {
+    const val CONTROLLER_PORT           : Int = 5                           // The simulation assigns the number keys to this port
+    val CHASSIS_SPEED                   : LinearVelocity = 0.25.metersPerSecond
+
     val CANVAS_WIDTH                    : Distance = 3.0.meters
     val CANVAS_HEIGHT                   : Distance = 2.7.meters
     val CANVAS_COLOR                    : Color8Bit = Color8Bit(50, 50, 50)
-    // The point of the floor below the tag. The robot is to its right, up to 2 meters away
-    val TAG_ON_CANVAS                   : Translation2d = Translation2d(0.6, 0.1)
+    val TAG_ON_CANVAS                   : Translation2d = Translation2d(0.6, 0.1 + ArmSystemConstants.TAG_HEIGHT.meters)
 
     const val THICK_LINE                : Double = 6.0
-    const val NORMAL_LINE               : Double = 4.0
-    const val THIN_LINE                 : Double = 2.0
+    const val THIN_LINE                 : Double = 3.0
 
-    val KNOWN_VECTORS_COLOR             : Color8Bit = Color8Bit(255, 170, 60)       // T1, T2 and t
+    val KNOWN_VECTORS_COLOR             : Color8Bit = Color8Bit(255, 170, 60)       // T1, T2, t and the chassis
     val F_AND_G_COLOR                   : Color8Bit = Color8Bit(40, 210, 245)
-    val W_COLOR                         : Color8Bit = Color8Bit(255, 90, 170)       // The only one that is not in the drawing
     val R_COLOR                         : Color8Bit = Color8Bit(170, 70, 255)
     val E_COLOR                         : Color8Bit = Color8Bit(140, 200, 60)
-    val SETPOINT_COLOR                  : Color8Bit = Color8Bit(255, 255, 255)      // What the planner commands
-    val MEASURED_COLOR                  : Color8Bit = Color8Bit(255, 235, 60)       // Where the mechanisms say they are
+    val W_COLOR                         : Color8Bit = Color8Bit(255, 90, 170)
+    val MEASURED_COLOR                  : Color8Bit = Color8Bit(255, 235, 60)
     val FIELD_COLOR                     : Color8Bit = Color8Bit(240, 20, 20)
+    val TAG_COLOR                       : Color8Bit = Color8Bit(255, 255, 255)
+    val TAG_SIZE                        : Distance = 8.125.inches
+    private val FLOOR_TO_TAG            : Translation2d = Translation2d(0.0, ArmSystemConstants.TAG_HEIGHT.meters)
+
+    // Side view of the 2025 reef (start, end), from the center of the tag. Simplified: only the tips of the branches are exact
+    val REEF_LINES                      : List<Pair<Translation2d, Translation2d>> = listOf(
+        Translation2d(0.0, 0.0)         to Translation2d(0.0, 0.457),       // Base
+        Translation2d(0.0, 0.457)       to Translation2d(-0.307, 0.457),    // Trough
+        Translation2d(-0.307, 0.0)      to Translation2d(-0.307, 1.4),      // Pipe
+        Translation2d(-0.307, 0.624)    to Translation2d(-0.041, 0.810),    // L2
+        Translation2d(-0.307, 1.024)    to Translation2d(-0.041, 1.210),    // L3
+        Translation2d(-0.307, 1.4)      to Translation2d(-0.029, 1.595),    // L4
+        Translation2d(-0.029, 1.595)    to Translation2d(-0.029, 1.829),
+    ).map { (start, end) -> start - FLOOR_TO_TAG to end - FLOOR_TO_TAG }    // The heights above are from the floor
 }
